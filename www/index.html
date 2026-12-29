@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SlipBox</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 16px; background: #111; color: #eee; }
+      textarea, input, button { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; border-radius: 6px; }
+      button { background: #2ea043; color: #fff; border: 0; font-weight: 600; }
+      .card { background: #1c1c1c; padding: 12px; border-radius: 8px; margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <h2>SlipBox</h2>
+    <input id="title" placeholder="Card title" />
+    <textarea id="body" rows="4" placeholder="Write a note..."></textarea>
+    <button onclick="saveCard()">Save Card</button>
+    <div id="list"></div>
+    <script>
+      const KEY = 'slipbox_cards_v1';
+      function load() {
+        const cards = JSON.parse(localStorage.getItem(KEY) || '[]');
+        document.getElementById('list').innerHTML = cards.map(c =>
+          `<div class="card"><strong>${escapeHtml(c.title || 'Untitled')}</strong><p>${escapeHtml(c.body)}</p></div>`
+        ).join('');
+      }
+      function saveCard() {
+        const title = document.getElementById('title').value.trim();
+        const body = document.getElementById('body').value.trim();
+        if (!body) return;
+        const cards = JSON.parse(localStorage.getItem(KEY) || '[]');
+        cards.unshift({ title, body, ts: Date.now() });
+        localStorage.setItem(KEY, JSON.stringify(cards));
+        document.getElementById('title').value = '';
+        document.getElementById('body').value = '';
+        load();
+      }
+      function escapeHtml(s) {
+        return s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+      }
+      load();
+    </script>
+  </body>
+</html>
