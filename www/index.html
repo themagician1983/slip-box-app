@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SlipBox — Luhmann Zettelkasten</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --panel: #0c0c0c;
+      --card: #141414;
+      --card-hover: #1c1c1c;
+      --text: #ffffff;
+      --muted: #a3a3a3;
+      --border: #2e2e2e;
+      --border-strong: #ffffff;
+      --ghost-hash: rgba(255, 255, 255, 0.26);
+      --parent-red: #dc2626;
+      --parent-red-soft: rgba(220, 38, 38, 0.16);
+      --iteration-yellow: #facc15;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    aside {
+      width: 310px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    .brand { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .brand h1 { font-size: 16px; margin: 0; letter-spacing: 0.6px; text-transform: uppercase; }
+    button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { background: var(--card-hover); border-color: var(--text); }
+    button.primary {
+      background: #ffffff;
+      color: #000000;
+      border-color: #ffffff;
+      font-weight: 700;
+    }
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.9px;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Main Folders (001+) with color coding */
+    .folder-item {
+      border: 1px solid var(--border);
+      border-left-width: 4px;
+      border-radius: 8px;
+      padding: 8px;
+      margin-bottom: 8px;
+      background: var(--card);
+    }
+    .folder-item.active { border-color: var(--border-strong); }
+    .folder-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .folder-code {
+      font-family: ui-monospace, monospace;
+      font-weight: 700;
+      font-size: 10px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      color: #000000;
+    }
+    .folder-name { font-size: 13px; font-weight: 600; flex: 1; }
+    .folder-actions { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+    .folder-color-picker {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    /* Keyword / Tags Main */
+    .tag-list { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .tag-hash-ghost { color: var(--ghost-hash); font-weight: 700; user-select: none; }
+    .tag-btn.active { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 600; }
+    .tag-btn.active .tag-hash-ghost { color: rgba(0, 0, 0, 0.45); }
+
+    /* Tree */
+    .tree-children { margin-left: 14px; border-left: 1px solid var(--border); padding-left: 6px; display: none; }
+    .tree-children.open { display: block; }
+    .tree-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .tree-row:hover { background: var(--card); }
+    .caret { width: 14px; color: var(--muted); user-select: none; }
+    .tree-id { font-family: ui-monospace, monospace; font-weight: 700; font-size: 11px; }
+
+    /* Main Grid */
+    main { flex: 1; padding: 18px; max-width: 1140px; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .topbar input {
+      flex: 1;
+      min-width: 200px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+
+    /* Slip Card */
+    .slip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      cursor: pointer;
+      touch-action: pan-y;
+      user-select: none;
+      transition: border-color 0.15s, transform 0.15s, box-shadow 0.2s;
+    }
+    .slip.is-parent {
+      border-color: var(--parent-red);
+      box-shadow: inset 0 0 0 1px rgba(220, 38, 38, 0.35);
+    }
+    .slip.flash-return {
+      box-shadow: 0 0 0 2px #ffffff;
+    }
+    .slip:hover { border-color: var(--border-strong); }
+    .slip-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .slip-left-ids {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    /* Smaller card number and folder number */
+    .slip-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      color: #000000;
+      background: #ffffff;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+    }
+    .slip-folder-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #000000;
+    }
+    .role-badge {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .role-badge.parent {
+      background: var(--parent-red);
+      color: #ffffff;
+    }
+    .role-badge.child {
+      background: #262626;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .slip-meta-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .category-highlight {
+      display: inline-block;
+      width: fit-content;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 4px;
+      color: #000000;
+    }
+    .slip-title { font-weight: 700; font-size: 14px; color: #ffffff; }
+
+    /* Main quote grows dynamically to fit exact word count */
+    .slip-quote {
+      font-size: 14px;
+      line-height: 1.5;
+      color: #ffffff;
+      white-space: pre-wrap;
+      word-break: break-word;
+      height: auto;
+    }
+
+    /* Single-line middle split */
+    .split-divider {
+      height: 1px;
+      width: 100%;
+      background: var(--border-strong);
+      opacity: 0.6;
+      margin: 2px 0;
+    }
+    .iterations-box {
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      padding: 5px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    /* Yellow iteration font */
+    .iteration-line {
+      font-size: 10px;
+      line-height: 1.3;
+      color: var(--iteration-yellow);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Smaller hashtag font */
+    .slip-tags-line {
+      font-size: 10px;
+      color: var(--muted);
+      border-top: 1px dashed var(--border);
+      padding-top: 5px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .slip-footer {
+      margin-top: auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .swipe-controls { display: inline-flex; gap: 4px; align-items: center; }
+
+    /* Modal */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 650px;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+    .modal input, .modal textarea, .modal select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    /* Auto-extending main quote textarea */
+    #editQuote {
+      min-height: 38px;
+      overflow: hidden;
+      resize: none;
+      line-height: 1.5;
+      color: #ffffff;
+    }
+    #editIterations {
+      min-height: 54px;
+      color: var(--iteration-yellow);
+    }
+    .locked-hash-field {
+      display: flex;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .locked-hash-field:focus-within { border-color: var(--border-strong); }
+    .locked-hash-prefix {
+      padding: 8px 0 8px 10px;
+      font-family: ui-monospace, monospace;
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--ghost-hash);
+      user-select: none;
+      pointer-events: none;
+    }
+    .locked-hash-field input {
+      flex: 1;
+      border: none !important;
+      background: transparent !important;
+      padding-left: 4px !important;
+      font-size: 12px !important;
+      outline: none;
+    }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .links-box { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    @media (max-width: 800px) {
+      body { flex-direction: column; }
+      aside { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <h1>SlipBox</h1>
+      <button class="primary" id="newFolderBtn">+ Folder</button>
+    </div>
+
+    <div>
+      <div class="section-title">
+        <span>Main Folders (001+)</span>
+        <button id="showAllFoldersBtn">All</button>
+      </div>
+      <div id="folderList"></div>
+    </div>
+
+    <div>
+      <div class="section-title">Keyword / Tags Main</div>
+      <div class="tag-list" id="tagMenu"></div>
+    </div>
+
+    <div>
+      <div class="section-title">Parent &amp; Child Tree</div>
+      <div id="treeMenu"></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <input id="searchInput" type="search" placeholder="Search ID, category, title, quote, or tag..." />
+      <button id="clearFiltersBtn">Reset</button>
+      <button id="exportBtn">Export JSON</button>
+    </div>
+    <div class="grid" id="cardGrid"></div>
+  </main>
+
+  <!-- Modal -->
+  <div class="backdrop" id="modalBackdrop">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="slip-top">
+        <div class="slip-left-ids">
+          <span class="slip-num" id="modalIdBadge">1</span>
+          <span class="role-badge parent" id="modalRoleBadge">Parent</span>
+        </div>
+        <span class="slip-meta-right" id="modalTimestampBadge"></span>
+        <button id="closeModalBtn">Close</button>
+      </div>
+
+      <label>
+        Folder (001+)
+        <select id="editFolder"></select>
+      </label>
+      <label>
+        Category (Highlighted on Card)
+        <input id="editCategory" placeholder="e.g. Discipline, Mechanics, Notes" />
+      </label>
+      <label>
+        Card Number (e.g. 1, 1.a, 1.b, 2.b)
+        <input id="editId" />
+      </label>
+      <label>
+        Date &amp; Time
+        <input id="editTimestamp" />
+      </label>
+      <label>
+        Title
+        <input id="editTitle" />
+      </label>
+      <label>
+        Main Quote (auto-extends as you write)
+        <textarea id="editQuote" rows="1"></textarea>
+      </label>
+      <label>
+        Split Iterations (yellow quick quotes — one per line below the single split line)
+        <textarea id="editIterations" placeholder="Quick thought from my mind..."></textarea>
+      </label>
+      <label>
+        Keyword / Tags Main (permanent #)
+        <span class="locked-hash-field">
+          <span class="locked-hash-prefix" aria-hidden="true">#</span>
+          <input id="editTags" autocomplete="off" />
+        </span>
+      </label>
+
+      <div>
+        <div class="section-title">Child Cards &amp; Connections (Click to Jump)</div>
+        <div class="links-box" id="editLinksList"></div>
+        <div style="display:flex; gap:6px; margin-top:6px;">
+          <select id="connectSelect"></select>
+          <button id="connectBtn">Connect</button>
+        </div>
+      </div>
+
+      <div class="row-actions">
+        <button id="addChildBtn">+ Add Child</button>
+        <button class="primary" id="saveCardBtn">Save Card</button>
+        <button id="deleteCardBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "slipbox_luhmann_folders_v2";
+    const FOLDER_PALETTE = ["#38bdf8", "#a78bfa", "#34d399", "#fb923c", "#f472b6", "#e5e5e5"];
+
+    function formatNow() {
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      return `${yyyy}-${mm}-${dd} ${time}`;
+    }
+
+    const defaultState = {
+      folders: [
+        { id: "001", name: "Core Maxims & Systems", color: "#38bdf8" },
+        { id: "002", name: "Craft & Studies", color: "#34d399" }
+      ],
+      cards: [
+        {
+          id: "1",
+          folderId: "001",
+          parentId: null,
+          category: "Discipline",
+          createdAt: "2026-12-29 03:50 AM",
+          title: "Responsibility & Maintenance",
+          quote: "Whatever it is that you want, it will come with responsibility and maintenance of the responsibility. #maxims",
+          iterations: ["Check maintenance cost before starting.", "Keep the daily loop small."],
+          tags: ["maxims", "discipline"],
+          links: ["1.a"]
+        },
+        {
+          id: "1.a",
+          folderId: "001",
+          parentId: "1",
+          category: "Discipline",
+          createdAt: "2026-12-29 03:51 AM",
+          title: "First Child Extension",
+          quote: "A system survives when the smallest step beats skipping.",
+          iterations: ["Swipe right to return to parent."],
+          tags: ["habits"],
+          links: ["1"]
+        },
+        {
+          id: "2",
+          folderId: "002",
+          parentId: null,
+          category: "Composition",
+          createdAt: "2026-12-29 03:52 AM",
+          title: "Value & Edges",
+          quote: "Squint until the masses hold before adding detail.",
+          iterations: ["Test 3-value thumbnail first."],
+          tags: ["painting", "studies"],
+          links: ["2.b"]
+        },
+        {
+          id: "2.b",
+          folderId: "002",
+          parentId: "2",
+          category: "Composition",
+          createdAt: "2026-12-29 03:53 AM",
+          title: "Branching Study",
+          quote: "Separate counter-notes so the parent slip stays clean.",
+          iterations: [],
+          tags: ["zettelkasten"],
+          links: ["2"]
+        }
+      ]
+    };
+
+    let state = loadState();
+    let activeFolderId = null;
+    let activeTag = null;
+    let activeCardId = null;
+    let returnCardId = null;
+    let savedScrollY = 0;
+    let expandedIds = new Set(["1", "2"]);
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        if (!parsed?.folders?.length || !Array.isArray(parsed?.cards)) return structuredClone(defaultState);
+        parsed.folders = parsed.folders.map((f, idx) => ({
+          ...f,
+          color: f.color || FOLDER_PALETTE[idx % FOLDER_PALETTE.length]
+        }));
+        return parsed;
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function nextFolderCode() {
+      const nums = state.folders.map(f => parseInt(f.id, 10)).filter(n => !Number.isNaN(n));
+      const next = (nums.length ? Math.max(...nums) : 0) + 1;
+      return String(next).padStart(3, "0");
+    }
+
+    function nextRootCardId(folderId) {
+      const nums = state.cards
+        .filter(c => c.folderId === folderId && !c.parentId)
+        .map(c => parseInt(c.id, 10))
+        .filter(n => !Number.isNaN(n));
+      return String((nums.length ? Math.max(...nums) : 0) + 1);
+    }
+
+    function nextChildId(parent) {
+      const children = state.cards.filter(c => c.parentId === parent.id);
+      const alphabet = "abcdefghijklmnopqrstuvwxyz";
+      const used = new Set(
+        children.map(c => c.id.slice(parent.id.length).replace(/^\./, "").split(".")[0])
+      );
+      for (const ch of alphabet) {
+        if (!used.has(ch)) return `${parent.id}.${ch}`;
+      }
+      return `${parent.id}.${children.length + 1}`;
+    }
+
+    function normalizeTags(input) {
+      return [...new Set(
+        String(input).split(/[\s,]+/).map(t => t.replace(/^#+/, "").trim().toLowerCase()).filter(Boolean)
+      )];
+    }
+
+    function formatQuoteWithGhostHash(quote) {
+      const escaped = escapeHtml(quote || "");
+      return escaped.replace(/(^|[\s(])#([A-Za-z0-9_-]+)/g, (_, lead, tag) =>
+        `${lead}<span class="tag-hash-ghost">#</span><span style="font-size:10px;">${tag}</span>`
+      );
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function autoResizeQuoteBox() {
+      const box = document.getElementById("editQuote");
+      box.style.height = "auto";
+      box.style.height = `${Math.max(38, box.scrollHeight)}px`;
+    }
+
+    function createParentCard(folderId) {
+      const folder = state.folders.find(f => f.id === folderId) || state.folders[0];
+      if (!folder) return;
+      const id = nextRootCardId(folder.id);
+      const card = {
+        id,
+        folderId: folder.id,
+        parentId: null,
+        category: folder.name,
+        createdAt: formatNow(),
+        title: "New Parent Card",
+        quote: "",
+        iterations: [],
+        tags: ["inbox"],
+        links: []
+      };
+      state.cards.push(card);
+      saveState();
+      renderAll();
+      openModal(id, id);
+    }
+
+    function createChildCard(parentId) {
+      const parent = state.cards.find(c => c.id === parentId);
+      if (!parent) return;
+      const newId = nextChildId(parent);
+      const child = {
+        id: newId,
+        folderId: parent.folderId,
+        parentId: parent.id,
+        category: parent.category,
+        createdAt: formatNow(),
+        title: `Child of ${parent.title}`,
+        quote: "",
+        iterations: [],
+        tags: [...parent.tags],
+        links: [parent.id]
+      };
+      parent.links = [...new Set([...(parent.links || []), newId])];
+      expandedIds.add(parent.id);
+      state.cards.push(child);
+      saveState();
+      renderAll();
+      openModal(newId, parent.id);
+    }
+
+    function cycleChildCard(cardId, direction) {
+      const card = state.cards.find(c => c.id === cardId);
+      if (!card) return;
+      const children = state.cards.filter(c => c.parentId === card.id);
+      if (children.length) {
+        openModal(children[0].id, card.id);
+        return;
+      }
+      if (card.parentId) {
+        const family = state.cards.filter(c => c.parentId === card.parentId);
+        const idx = family.findIndex(c => c.id === card.id);
+        if (idx !== -1 && family.length > 1) {
+          const next = family[(idx + direction + family.length) % family.length];
+          openModal(next.id, card.id);
+        }
+      }
+    }
+
+    function renderFolders() {
+      const el = document.getElementById("folderList");
+      el.innerHTML = "";
+      state.folders.forEach((folder, idx) => {
+        const color = folder.color || FOLDER_PALETTE[idx % FOLDER_PALETTE.length];
+        const count = state.cards.filter(c => c.folderId === folder.id).length;
+        const wrap = document.createElement("div");
+        wrap.className = `folder-item ${activeFolderId === folder.id ? "active" : ""}`;
+        wrap.style.borderLeftColor = color;
+        wrap.innerHTML = `
+          <div class="folder-head">
+            <span class="folder-code" style="background:${escapeHtml(color)};">${escapeHtml(folder.id)}</span>
+            <span class="folder-name">${escapeHtml(folder.name)}</span>
+            <span style="font-size:10px; color:var(--muted);">${count}</span>
+          </div>
+          <div class="folder-actions">
+            <button type="button" class="add-parent-btn">+ Parent</button>
+            <button type="button" class="rename-folder-btn">Rename</button>
+            <input type="color" class="folder-color-picker" value="${escapeHtml(color)}" title="Folder Color" />
+          </div>
+        `;
+        wrap.querySelector(".folder-head").onclick = () => {
+          activeFolderId = activeFolderId === folder.id ? null : folder.id;
+          renderAll();
+        };
+        wrap.querySelector(".add-parent-btn").onclick = (e) => {
+          e.stopPropagation();
+          createParentCard(folder.id);
+        };
+        wrap.querySelector(".rename-folder-btn").onclick = (e) => {
+          e.stopPropagation();
+          const name = prompt("Folder name:", folder.name);
+          if (name && name.trim()) {
+            folder.name = name.trim();
+            saveState();
+            renderAll();
+          }
+        };
+        wrap.querySelector(".folder-color-picker").oninput = (e) => {
+          e.stopPropagation();
+          folder.color = e.target.value;
+          saveState();
+          renderAll();
+        };
+        el.appendChild(wrap);
+      });
+    }
+
+    function renderTags() {
+      const menu = document.getElementById("tagMenu");
+      const counts = new Map();
+      state.cards.forEach(c => (c.tags || []).forEach(t => counts.set(t, (counts.get(t) || 0) + 1)));
+      menu.innerHTML = "";
+      [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([tag, count]) => {
+        const btn = document.createElement("button");
+        btn.className = `tag-btn ${activeTag === tag ? "active" : ""}`;
+        btn.innerHTML = `<span class="tag-hash-ghost">#</span>${escapeHtml(tag)} <span style="opacity:0.65;">(${count})</span>`;
+        btn.onclick = () => {
+          activeTag = activeTag === tag ? null : tag;
+          renderAll();
+        };
+        menu.appendChild(btn);
+      });
+    }
+
+    function renderTreeNode(card, container) {
+      const children = state.cards.filter(c => c.parentId === card.id);
+      const wrap = document.createElement("div");
+      const row = document.createElement("div");
+      row.className = "tree-row";
+      const caret = document.createElement("span");
+      caret.className = "caret";
+      caret.textContent = children.length ? (expandedIds.has(card.id) ? "▾" : "▸") : "•";
+      caret.onclick = (e) => {
+        e.stopPropagation();
+        if (!children.length) return;
+        expandedIds.has(card.id) ? expandedIds.delete(card.id) : expandedIds.add(card.id);
+        renderTree();
+      };
+      const label = document.createElement("span");
+      const roleTag = card.parentId ? "Child" : "Parent";
+      label.innerHTML = `<span class="tree-id">${escapeHtml(card.id)}</span> [${roleTag}] ${escapeHtml(card.title)}`;
+      row.onclick = () => openModal(card.id, card.id);
+      row.append(caret, label);
+      wrap.appendChild(row);
+      if (children.length) {
+        const box = document.createElement("div");
+        box.className = `tree-children ${expandedIds.has(card.id) ? "open" : ""}`;
+        children.forEach(ch => renderTreeNode(ch, box));
+        wrap.appendChild(box);
+      }
+      container.appendChild(wrap);
+    }
+
+    function renderTree() {
+      const tree = document.getElementById("treeMenu");
+      tree.innerHTML = "";
+      const scoped = activeFolderId ? state.cards.filter(c => c.folderId === activeFolderId) : state.cards;
+      const roots = scoped.filter(c => !c.parentId || !state.cards.some(p => p.id === c.parentId));
+      roots.forEach(r => renderTreeNode(r, tree));
+    }
+
+    function renderGrid(highlightId = null) {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase().replace(/^#/, "");
+      const grid = document.getElementById("cardGrid");
+      grid.innerHTML = "";
+
+      const filtered = state.cards.filter(c => {
+        const folderOk = !activeFolderId || c.folderId === activeFolderId;
+        const tagOk = !activeTag || (c.tags || []).includes(activeTag);
+        const searchOk = !q ||
+          c.id.toLowerCase().includes(q) ||
+          (c.category || "").toLowerCase().includes(q) ||
+          (c.title || "").toLowerCase().includes(q) ||
+          (c.quote || "").toLowerCase().includes(q) ||
+          (c.tags || []).some(t => t.toLowerCase().includes(q));
+        return folderOk && tagOk && searchOk;
+      });
+
+      filtered.forEach(card => {
+        const isParent = !card.parentId;
+        const children = state.cards.filter(c => c.parentId === card.id);
+        const folder = state.folders.find(f => f.id === card.folderId);
+        const folderColor = folder?.color || "#ffffff";
+
+        const iterationsHtml = (card.iterations || []).length
+          ? `<div class="iterations-box">${card.iterations.map(it => `<div class="iteration-line">${formatQuoteWithGhostHash(it)}</div>`).join("")}</div>`
+          : "";
+        const tagsHtml = (card.tags || []).length
+          ? card.tags.map(t => `<span><span class="tag-hash-ghost">#</span>${escapeHtml(t)}</span>`).join("")
+          : `<span><span class="tag-hash-ghost">#</span>untagged</span>`;
+
+        const el = document.createElement("article");
+        el.dataset.cardId = card.id;
+        el.className = `slip ${isParent ? "is-parent" : ""} ${highlightId === card.id ? "flash-return" : ""}`;
+        el.style.borderLeft = `3px solid ${folderColor}`;
+        el.innerHTML = `
+          <div class="slip-top">
+            <div class="slip-left-ids">
+              <span class="slip-num">${escapeHtml(card.id)}</span>
+              ${folder ? `<span class="slip-folder-num" style="background:${escapeHtml(folderColor)};">${escapeHtml(folder.id)}</span>` : ""}
+              <span class="role-badge ${isParent ? "parent" : "child"}">${isParent ? "Parent" : "Child"}</span>
+            </div>
+            <div class="slip-meta-right">
+              <span>${escapeHtml(card.createdAt || "")}</span>
+              <button type="button" class="add-child-btn">+ Child</button>
+            </div>
+          </div>
+          <span class="category-highlight" style="background:${escapeHtml(folderColor)};">${escapeHtml(card.category || "Uncategorized")}</span>
+          <div class="slip-title">${escapeHtml(card.title || "")}</div>
+          <div class="slip-quote">${formatQuoteWithGhostHash(card.quote)}</div>
+          <div class="split-divider"></div>
+          ${iterationsHtml}
+          <div class="slip-tags-line">${tagsHtml}</div>
+          <div class="slip-footer">
+            <span>${isParent ? `Parent · ${children.length} child` : `Child of ${escapeHtml(card.parentId)} · ${children.length} child`}</span>
+            <span class="swipe-controls">
+              <button type="button" class="prev-btn">‹</button>
+              <button type="button" class="next-btn">›</button>
+            </span>
+          </div>
+        `;
+
+        let startX = 0;
+        let moved = false;
+        el.addEventListener("pointerdown", (e) => { startX = e.clientX; moved = false; });
+        el.addEventListener("pointermove", (e) => { if (Math.abs(e.clientX - startX) > 12) moved = true; });
+        el.addEventListener("pointerup", (e) => {
+          const dx = e.clientX - startX;
+          if (Math.abs(dx) > 55) {
+            cycleChildCard(card.id, dx < 0 ? 1 : -1);
+            return;
+          }
+          if (!moved && !e.target.closest("button")) openModal(card.id, card.id);
+        });
+
+        el.querySelector(".add-child-btn").onclick = (e) => { e.stopPropagation(); createChildCard(card.id); };
+        el.querySelector(".prev-btn").onclick = (e) => { e.stopPropagation(); cycleChildCard(card.id, -1); };
+        el.querySelector(".next-btn").onclick = (e) => { e.stopPropagation(); cycleChildCard(card.id, 1); };
+        grid.appendChild(el);
+      });
+    }
+
+    function openModal(cardId, originId = null) {
+      const card = state.cards.find(c => c.id === cardId);
+      if (!card) return;
+      if (!document.getElementById("modalBackdrop").classList.contains("open")) {
+        savedScrollY = window.scrollY;
+        returnCardId = originId || card.id;
+      }
+      activeCardId = card.id;
+
+      const folderSelect = document.getElementById("editFolder");
+      folderSelect.innerHTML = "";
+      state.folders.forEach(f => {
+        const opt = document.createElement("option");
+        opt.value = f.id;
+        opt.textContent = `${f.id} — ${f.name}`;
+        if (f.id === card.folderId) opt.selected = true;
+        folderSelect.appendChild(opt);
+      });
+
+      const isParent = !card.parentId;
+      document.getElementById("modalIdBadge").textContent = card.id;
+      const roleBadge = document.getElementById("modalRoleBadge");
+      roleBadge.textContent = isParent ? "Parent" : "Child";
+      roleBadge.className = `role-badge ${isParent ? "parent" : "child"}`;
+
+      document.getElementById("modalTimestampBadge").textContent = card.createdAt || "";
+      document.getElementById("editCategory").value = card.category || "";
+      document.getElementById("editId").value = card.id;
+      document.getElementById("editTimestamp").value = card.createdAt || formatNow();
+      document.getElementById("editTitle").value = card.title || "";
+      document.getElementById("editQuote").value = card.quote || "";
+      document.getElementById("editIterations").value = (card.iterations || []).join("\n");
+      document.getElementById("editTags").value = (card.tags || []).join(" ");
+
+      const linksBox = document.getElementById("editLinksList");
+      linksBox.innerHTML = "";
+      const children = state.cards.filter(c => c.parentId === card.id).map(c => c.id);
+      [...new Set([...children, ...(card.links || [])])].forEach(targetId => {
+        const b = document.createElement("button");
+        b.textContent = `→ ${targetId}`;
+        b.onclick = () => openModal(targetId, returnCardId);
+        linksBox.appendChild(b);
+      });
+
+      const select = document.getElementById("connectSelect");
+      select.innerHTML = "";
+      state.cards.filter(c => c.id !== card.id).forEach(other => {
+        const opt = document.createElement("option");
+        opt.value = other.id;
+        opt.textContent = `${other.id} — ${other.title}`;
+        select.appendChild(opt);
+      });
+
+      document.getElementById("modalBackdrop").classList.add("open");
+      autoResizeQuoteBox();
+    }
+
+    function closeModalAndReturn(focusCardId = null) {
+      document.getElementById("modalBackdrop").classList.remove("open");
+      const targetId = focusCardId || returnCardId;
+      activeCardId = null;
+      returnCardId = null;
+      renderAll(targetId);
+      window.scrollTo({ top: savedScrollY, behavior: "instant" });
+      if (targetId) {
+        const cardEl = document.querySelector(`[data-card-id="${CSS.escape(targetId)}"]`);
+        if (cardEl) cardEl.scrollIntoView({ block: "nearest" });
+      }
+    }
+
+    function renderAll(highlightId = null) {
+      renderFolders();
+      renderTags();
+      renderTree();
+      renderGrid(highlightId);
+    }
+
+    document.getElementById("editQuote").addEventListener("input", autoResizeQuoteBox);
+
+    const editTagsInput = document.getElementById("editTags");
+    editTagsInput.addEventListener("keydown", (e) => {
+      if (e.key === "#" && editTagsInput.selectionStart === 0) e.preventDefault();
+    });
+    editTagsInput.addEventListener("input", () => {
+      if (editTagsInput.value.startsWith("#")) editTagsInput.value = editTagsInput.value.replace(/^#+/, "");
+    });
+
+    document.getElementById("newFolderBtn").onclick = () => {
+      const code = nextFolderCode();
+      const name = prompt(`Name for folder ${code}:`, "New Folder");
+      if (!name) return;
+      const color = FOLDER_PALETTE[state.folders.length % FOLDER_PALETTE.length];
+      state.folders.push({ id: code, name: name.trim() || "Untitled Folder", color });
+      activeFolderId = code;
+      saveState();
+      renderAll();
+    };
+    document.getElementById("showAllFoldersBtn").onclick = () => { activeFolderId = null; renderAll(); };
+
+    /* Save closes modal and returns to the initial card */
+    document.getElementById("saveCardBtn").onclick = () => {
+      const card = state.cards.find(c => c.id === activeCardId);
+      if (!card) return;
+      const oldId = card.id;
+      const nextId = document.getElementById("editId").value.trim() || card.id;
+      card.folderId = document.getElementById("editFolder").value;
+      card.category = document.getElementById("editCategory").value.trim() || "Uncategorized";
+      card.id = nextId;
+      card.createdAt = document.getElementById("editTimestamp").value.trim() || formatNow();
+      card.title = document.getElementById("editTitle").value.trim() || "Untitled";
+      card.quote = document.getElementById("editQuote").value;
+      card.iterations = document.getElementById("editIterations").value.split("\n").map(s => s.trim()).filter(Boolean);
+      card.tags = normalizeTags(document.getElementById("editTags").value);
+      if (oldId !== nextId) {
+        if (returnCardId === oldId) returnCardId = nextId;
+        state.cards.forEach(c => {
+          if (c.parentId === oldId) c.parentId = nextId;
+          c.links = (c.links || []).map(l => l === oldId ? nextId : l);
+        });
+      }
+      saveState();
+      closeModalAndReturn(returnCardId || nextId);
+    };
+
+    document.getElementById("addChildBtn").onclick = () => { if (activeCardId) createChildCard(activeCardId); };
+    document.getElementById("connectBtn").onclick = () => {
+      const card = state.cards.find(c => c.id === activeCardId);
+      const target = document.getElementById("connectSelect").value;
+      if (!card || !target) return;
+      card.links = [...new Set([...(card.links || []), target])];
+      saveState();
+      openModal(card.id, returnCardId);
+    };
+    document.getElementById("deleteCardBtn").onclick = () => {
+      if (!activeCardId) return;
+      state.cards = state.cards.filter(c => c.id !== activeCardId);
+      saveState();
+      closeModalAndReturn();
+    };
+    document.getElementById("closeModalBtn").onclick = () => closeModalAndReturn();
+    document.getElementById("modalBackdrop").onclick = () => closeModalAndReturn();
+    document.getElementById("searchInput").oninput = () => renderGrid();
+    document.getElementById("clearFiltersBtn").onclick = () => {
+      activeFolderId = null;
+      activeTag = null;
+      document.getElementById("searchInput").value = "";
+      renderAll();
+    };
+    document.getElementById("exportBtn").onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "slipbox-folders-backup.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    renderAll();
+  </script>
+</body>
+</html>
