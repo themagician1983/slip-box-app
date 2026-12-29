@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SlipBox — Luhmann Zettelkasten</title>
+  <style>
+    :root {
+      --bg: #111315;
+      --panel: #181b1f;
+      --card: #1f2329;
+      --card-hover: #262b33;
+      --text: #e7eaee;
+      --muted: #9aa3af;
+      --accent: #7cc4fa;
+      --accent-soft: rgba(124, 196, 250, 0.14);
+      --border: #2e343d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+    /* Left Sidebar */
+    aside {
+      width: 290px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    .brand { display: flex; justify-content: space-between; align-items: center; }
+    .brand h1 { font-size: 16px; margin: 0; letter-spacing: 0.4px; }
+    button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button:hover { background: var(--card-hover); }
+    button.primary {
+      background: var(--accent);
+      color: #0b1117;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.8px;
+      margin-bottom: 6px;
+    }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag-btn {
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .tag-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+    /* Folder / Hierarchy Tree */
+    .tree-node { margin-left: 0; }
+    .tree-children { margin-left: 14px; border-left: 1px solid var(--border); padding-left: 6px; display: none; }
+    .tree-children.open { display: block; }
+    .tree-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tree-row:hover { background: var(--card); }
+    .caret { width: 16px; text-align: center; color: var(--muted); user-select: none; }
+    .tree-id { color: var(--accent); font-weight: 600; font-size: 12px; }
+
+    /* Main Area */
+    main { flex: 1; padding: 18px; max-width: 1100px; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .topbar input {
+      flex: 1;
+      min-width: 200px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 14px;
+    }
+
+    /* Luhmann Slip Card */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .slip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.12s;
+    }
+    .slip:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .slip-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .slip-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 8px;
+      border-radius: 5px;
+      font-size: 13px;
+    }
+    .slip-title { font-weight: 700; font-size: 15px; margin: 2px 0; }
+    .slip-quote {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text);
+      white-space: pre-wrap;
+    }
+    .slip-tags-line {
+      font-size: 12px;
+      color: var(--accent);
+      border-top: 1px dashed var(--border);
+      padding-top: 6px;
+      word-break: break-word;
+    }
+    .slip-footer {
+      margin-top: auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Modal / Drawer */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 620px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+    .modal input, .modal textarea, .modal select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .modal textarea { min-height: 110px; resize: vertical; }
+    .links-box { display: flex; flex-wrap: wrap; gap: 6px; }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+    @media (max-width: 760px) {
+      body { flex-direction: column; }
+      aside { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <h1>SlipBox</h1>
+      <button class="primary" id="newRootBtn">+ Root Card</button>
+    </div>
+
+    <div>
+      <div class="section-title">Keywords / #Tags</div>
+      <div class="tag-list" id="tagMenu"></div>
+    </div>
+
+    <div>
+      <div class="section-title">Card Hierarchy (Folders)</div>
+      <div id="treeMenu"></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <input id="searchInput" type="search" placeholder="Search ID, title, quote, or #tag..." />
+      <button id="clearFilterBtn">Show All</button>
+      <button id="exportBtn">Export JSON</button>
+    </div>
+    <div class="grid" id="cardGrid"></div>
+  </main>
+
+  <!-- Card Detail / Edit Modal -->
+  <div class="backdrop" id="modalBackdrop">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="slip-top">
+        <span class="slip-num" id="modalIdBadge">1</span>
+        <button id="closeModalBtn">Close</button>
+      </div>
+
+      <label>
+        Card Number (Luhmann sequence, e.g. 1, 1.a, 1.b, 2.b)
+        <input id="editId" />
+      </label>
+      <label>
+        Title
+        <input id="editTitle" />
+      </label>
+      <label>
+        Quote / Note
+        <textarea id="editQuote"></textarea>
+      </label>
+      <label>
+        Keywords / Tags (space or comma separated)
+        <input id="editTags" placeholder="#discipline #memory" />
+      </label>
+
+      <div>
+        <div class="section-title">Connected Cards (Click to Jump)</div>
+        <div class="links-box" id="editLinksList"></div>
+        <div style="display:flex; gap:6px; margin-top:6px;">
+          <select id="connectSelect"></select>
+          <button id="connectBtn">Connect</button>
+        </div>
+      </div>
+
+      <div class="row-actions">
+        <button id="addChildBtn">+ Extend Child (1.a / 2.b)</button>
+        <button class="primary" id="saveCardBtn">Save Card</button>
+        <button id="deleteCardBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "slipbox_luhmann_v1";
+    const defaultCards = [
+      {
+        id: "1",
+        parentId: null,
+        title: "Responsibility & Maintenance",
+        quote: "Whatever it is that you want, it will come with responsibility and maintenance of the responsibility.",
+        tags: ["#discipline", "#maxims"],
+        links: ["1.a", "2"]
+      },
+      {
+        id: "1.a",
+        parentId: "1",
+        title: "Small Daily Friction",
+        quote: "A system only survives if the smallest daily step takes less effort than skipping it.",
+        tags: ["#systems", "#habits"],
+        links: ["1"]
+      },
+      {
+        id: "2",
+        parentId: null,
+        title: "Attention & Craft",
+        quote: "Depth requires removing noise before adding another tool.",
+        tags: ["#focus", "#craft"],
+        links: ["2.b", "1"]
+      },
+      {
+        id: "2.b",
+        parentId: "2",
+        title: "Branching Ideas",
+        quote: "Keep the main slip focused; fork objections or examples into lettered sub-slips.",
+        tags: ["#zettelkasten", "#craft"],
+        links: ["2"]
+      }
+    ];
+
+    let cards = loadCards();
+    let activeTag = null;
+    let activeCardId = null;
+    let expandedIds = new Set(["1", "2"]);
+
+    function loadCards() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultCards);
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) && parsed.length ? parsed : structuredClone(defaultCards);
+      } catch {
+        return structuredClone(defaultCards);
+      }
+    }
+
+    function saveCards() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
+    }
+
+    function normalizeTags(input) {
+      return [...new Set(
+        input
+          .split(/[\s,]+/)
+          .map(t => t.trim())
+          .filter(Boolean)
+          .map(t => t.startsWith("#") ? t : `#${t}`)
+      )];
+    }
+
+    function nextRootId() {
+      const nums = cards
+        .filter(c => !c.parentId)
+        .map(c => parseInt(c.id, 10))
+        .filter(n => !Number.isNaN(n));
+      return String((nums.length ? Math.max(...nums) : 0) + 1);
+    }
+
+    function nextChildId(parent) {
+      const children = cards.filter(c => c.parentId === parent.id);
+      const alphabet = "abcdefghijklmnopqrstuvwxyz";
+      const usedLetters = new Set(
+        children.map(c => {
+          const rest = c.id.slice(parent.id.length).replace(/^\./, "");
+          return rest.split(".")[0];
+        })
+      );
+      for (const ch of alphabet) {
+        if (!usedLetters.has(ch)) return `${parent.id}.${ch}`;
+      }
+      return `${parent.id}.${children.length + 1}`;
+    }
+
+    function renderTagMenu() {
+      const tagMenu = document.getElementById("tagMenu");
+      const counts = new Map();
+      cards.forEach(c => c.tags.forEach(t => counts.set(t, (counts.get(t) || 0) + 1)));
+      const sorted = [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+
+      tagMenu.innerHTML = "";
+      sorted.forEach(([tag, count]) => {
+        const btn = document.createElement("button");
+        btn.className = `tag-btn ${activeTag === tag ? "active" : ""}`;
+        btn.textContent = `${tag} (${count})`;
+        btn.onclick = () => {
+          activeTag = activeTag === tag ? null : tag;
+          renderAll();
+        };
+        tagMenu.appendChild(btn);
+      });
+    }
+
+    function renderTreeNode(card, container) {
+      const children = cards.filter(c => c.parentId === card.id);
+      const wrap = document.createElement("div");
+      wrap.className = "tree-node";
+
+      const row = document.createElement("div");
+      row.className = "tree-row";
+
+      const caret = document.createElement("span");
+      caret.className = "caret";
+      caret.textContent = children.length ? (expandedIds.has(card.id) ? "▾" : "▸") : "•";
+      caret.onclick = (e) => {
+        e.stopPropagation();
+        if (!children.length) return;
+        expandedIds.has(card.id) ? expandedIds.delete(card.id) : expandedIds.add(card.id);
+        renderTreeMenu();
+      };
+
+      const label = document.createElement("span");
+      label.innerHTML = `<span class="tree-id">${card.id}</span> ${escapeHtml(card.title)}`;
+      row.onclick = () => openModal(card.id);
+
+      row.append(caret, label);
+      wrap.appendChild(row);
+
+      if (children.length) {
+        const childBox = document.createElement("div");
+        childBox.className = `tree-children ${expandedIds.has(card.id) ? "open" : ""}`;
+        children.forEach(ch => renderTreeNode(ch, childBox));
+        wrap.appendChild(childBox);
+      }
+
+      container.appendChild(wrap);
+    }
+
+    function renderTreeMenu() {
+      const treeMenu = document.getElementById("treeMenu");
+      treeMenu.innerHTML = "";
+      const roots = cards.filter(c => !c.parentId || !cards.some(p => p.id === c.parentId));
+      roots.forEach(r => renderTreeNode(r, treeMenu));
+    }
+
+    function renderGrid() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const grid = document.getElementById("cardGrid");
+      grid.innerHTML = "";
+
+      const filtered = cards.filter(c => {
+        const tagOk = !activeTag || c.tags.includes(activeTag);
+        const searchOk = !q ||
+          c.id.toLowerCase().includes(q) ||
+          c.title.toLowerCase().includes(q) ||
+          c.quote.toLowerCase().includes(q) ||
+          c.tags.some(t => t.toLowerCase().includes(q));
+        return tagOk && searchOk;
+      });
+
+      filtered.forEach(card => {
+        const childCount = cards.filter(c => c.parentId === card.id).length;
+        const el = document.createElement("article");
+        el.className = "slip";
+        el.onclick = () => openModal(card.id);
+        el.innerHTML = `
+          <div class="slip-top">
+            <span class="slip-num">${escapeHtml(card.id)}</span>
+            <button type="button" class="extend-btn">+ Child</button>
+          </div>
+          <div class="slip-title">${escapeHtml(card.title)}</div>
+          <div class="slip-quote">${escapeHtml(card.quote)}</div>
+          <div class="slip-tags-line">${escapeHtml(card.tags.join("  ") || "#untagged")}</div>
+          <div class="slip-footer">
+            <span>${card.parentId ? `Child of ${escapeHtml(card.parentId)}` : "Root slip"}</span>
+            <span>#${card.tags.length} tags · ${childCount} children</span>
+          </div>
+        `;
+        el.querySelector(".extend-btn").onclick = (e) => {
+          e.stopPropagation();
+          createChildCard(card.id);
+        };
+        grid.appendChild(el);
+      });
+    }
+
+    function openModal(cardId) {
+      const card = cards.find(c => c.id === cardId);
+      if (!card) return;
+      activeCardId = card.id;
+
+      document.getElementById("modalIdBadge").textContent = card.id;
+      document.getElementById("editId").value = card.id;
+      document.getElementById("editTitle").value = card.title;
+      document.getElementById("editQuote").value = card.quote;
+      document.getElementById("editTags").value = card.tags.join(" ");
+
+      const linksBox = document.getElementById("editLinksList");
+      linksBox.innerHTML = "";
+      (card.links || []).forEach(targetId => {
+        const b = document.createElement("button");
+        b.textContent = `→ ${targetId}`;
+        b.onclick = () => openModal(targetId);
+        linksBox.appendChild(b);
+      });
+
+      const select = document.getElementById("connectSelect");
+      select.innerHTML = "";
+      cards.filter(c => c.id !== card.id).forEach(other => {
+        const opt = document.createElement("option");
+        opt.value = other.id;
+        opt.textContent = `${other.id} — ${other.title}`;
+        select.appendChild(opt);
+      });
+
+      document.getElementById("modalBackdrop").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("modalBackdrop").classList.remove("open");
+      activeCardId = null;
+    }
+
+    function createChildCard(parentId) {
+      const parent = cards.find(c => c.id === parentId);
+      if (!parent) return;
+      const newId = nextChildId(parent);
+      const child = {
+        id: newId,
+        parentId: parent.id,
+        title: `Extension of ${parent.title}`,
+        quote: "",
+        tags: [...parent.tags],
+        links: [parent.id]
+      };
+      parent.links = [...new Set([...(parent.links || []), newId])];
+      expandedIds.add(parent.id);
+      cards.push(child);
+      saveCards();
+      renderAll();
+      openModal(newId);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function renderAll() {
+      renderTagMenu();
+      renderTreeMenu();
+      renderGrid();
+    }
+
+    document.getElementById("newRootBtn").onclick = () => {
+      const id = nextRootId();
+      const card = { id, parentId: null, title: "New Slip", quote: "", tags: ["#inbox"], links: [] };
+      cards.push(card);
+      saveCards();
+      renderAll();
+      openModal(id);
+    };
+
+    document.getElementById("saveCardBtn").onclick = () => {
+      const card = cards.find(c => c.id === activeCardId);
+      if (!card) return;
+      const nextId = document.getElementById("editId").value.trim() || card.id;
+      const oldId = card.id;
+      card.id = nextId;
+      card.title = document.getElementById("editTitle").value.trim() || "Untitled";
+      card.quote = document.getElementById("editQuote").value;
+      card.tags = normalizeTags(document.getElementById("editTags").value);
+
+      if (oldId !== nextId) {
+        cards.forEach(c => {
+          if (c.parentId === oldId) c.parentId = nextId;
+          c.links = (c.links || []).map(l => l === oldId ? nextId : l);
+        });
+      }
+      saveCards();
+      renderAll();
+      openModal(nextId);
+    };
+
+    document.getElementById("connectBtn").onclick = () => {
+      const card = cards.find(c => c.id === activeCardId);
+      const targetId = document.getElementById("connectSelect").value;
+      if (!card || !targetId) return;
+      card.links = [...new Set([...(card.links || []), targetId])];
+      saveCards();
+      openModal(card.id);
+    };
+
+    document.getElementById("addChildBtn").onclick = () => {
+      if (activeCardId) createChildCard(activeCardId);
+    };
+
+    document.getElementById("deleteCardBtn").onclick = () => {
+      if (!activeCardId) return;
+      cards = cards.filter(c => c.id !== activeCardId);
+      saveCards();
+      closeModal();
+      renderAll();
+    };
+
+    document.getElementById("closeModalBtn").onclick = closeModal;
+    document.getElementById("modalBackdrop").onclick = closeModal;
+    document.getElementById("searchInput").oninput = renderGrid;
+    document.getElementById("clearFilterBtn").onclick = () => {
+      activeTag = null;
+      document.getElementById("searchInput").value = "";
+      renderAll();
+    };
+    document.getElementById("exportBtn").onclick = () => {
+      const blob = new Blob([JSON.stringify(cards, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "slipbox-backup.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    renderAll();
+  </script>
+</body>
+</html>
