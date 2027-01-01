@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link id="faviconLink" rel="icon" type="image/svg+xml" href="" />
+  <title>SlipBox — Luhmann Zettelkasten</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --panel: #0c0c0c;
+      --card: #141414;
+      --card-hover: #1c1c1c;
+      --text: #ffffff;
+      --muted: #a3a3a3;
+      --border: #2e2e2e;
+      --border-strong: #ffffff;
+      --parent-red: #dc2626;
+      --iteration-yellow: #facc15;
+      --tag-green: #86efac;
+      --tag-green-ghost: rgba(134, 239, 172, 0.34);
+      --done-green: #22c55e;
+      --link-blue: #7dd3fc;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; z-index: 35; }
+    .drawer-backdrop.open { display: block; }
+    aside {
+      width: 310px; background: var(--panel); border-right: 1px solid var(--border);
+      padding: 14px; display: flex; flex-direction: column; gap: 12px;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 40;
+    }
+    aside.collapsed { display: none; }
+    .brand { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .brand-mark { display: inline-flex; align-items: center; gap: 8px; }
+    .brand-logo { width: 28px; height: 28px; flex: 0 0 auto; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--card); padding: 2px; }
+    .brand h1 { font-size: 16px; margin: 0; letter-spacing: 0.6px; text-transform: uppercase; }
+    button {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 9px; min-height: 34px; font-size: 12px; cursor: pointer;
+    }
+    button:hover { background: var(--card-hover); border-color: var(--text); }
+    button.active-view, button.primary { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
+    button.done-btn { background: var(--done-green); color: #000000; border-color: var(--done-green); font-weight: 700; }
+    button.danger { border-color: rgba(220, 38, 38, 0.65); color: #fca5a5; }
+    button.danger:hover { background: var(--parent-red); color: #ffffff; border-color: var(--parent-red); }
+    .icon-btn { min-width: 32px; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0 7px; font-weight: 700; }
+    .section-title { font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.9px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+    .collapse-body.hidden { display: none; }
+    .drawer-backup-box, .drawer-search-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+    .drawer-search-row { display: flex; gap: 6px; align-items: center; }
+    .drawer-search-row input { flex: 1; min-width: 0; min-height: 36px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 7px 10px; font-size: 13px; }
+    .scope-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+    .scope-pill { font-size: 10px; padding: 3px 8px; min-height: 26px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); }
+    .scope-pill.active { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
+    .drawer-results { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+    .drawer-result-item { text-align: left; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
+    .drawer-result-item:hover { border-color: var(--border-strong); background: var(--card-hover); }
+    .result-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; }
+    .result-kind { font-family: ui-monospace, monospace; font-weight: 800; text-transform: uppercase; padding: 1px 5px; border-radius: 4px; font-size: 9px; }
+    .kind-tag { background: var(--tag-green); color: #000; }
+    .kind-quote { background: #ffffff; color: #000; }
+    .kind-journal { background: var(--link-blue); color: #000; }
+    .result-snippet { font-size: 12px; color: var(--text); line-height: 1.35; overflow-wrap: anywhere; word-break: break-word; }
+    .folder-item { position: relative; border: 1px solid var(--border); border-left-width: 4px; border-radius: 8px; padding: 8px; margin-bottom: 8px; background: var(--card); }
+    .folder-item.active { border-color: var(--border-strong); box-shadow: 0 0 0 1px var(--border-strong); }
+    .folder-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; cursor: pointer; }
+    .folder-code { font-family: ui-monospace, monospace; font-weight: 700; font-size: 10px; padding: 2px 5px; border-radius: 4px; color: #000; }
+    .folder-name { font-size: 12px; font-weight: 600; flex: 1; }
+    .folder-actions { display: flex; gap: 6px; margin-top: 7px; align-items: center; }
+    .folder-color-picker { width: 32px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: transparent; }
+    .folder-menu { display: none; position: absolute; right: 8px; top: 44px; z-index: 20; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px; flex-direction: column; gap: 4px; min-width: 110px; }
+    .folder-menu.open { display: flex; }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag-btn { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; padding: 3px 8px; min-height: 28px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--tag-green); }
+    .tag-hash-ghost { color: var(--tag-green-ghost); font-weight: 700; }
+    .tag-btn.active { background: var(--tag-green); color: #000; border-color: var(--tag-green); font-weight: 700; }
+    .inline-tag { display: inline-flex; align-items: center; background: #102016; border: 1px solid rgba(134, 239, 172, 0.35); border-radius: 999px; padding: 1px 7px; font-size: 10px; color: var(--tag-green); }
+    .tree-children { margin-left: 14px; border-left: 1px solid var(--border); padding-left: 6px; display: none; }
+    .tree-children.open { display: block; }
+    .tree-row { display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 6px; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .caret { width: 16px; color: var(--muted); flex: 0 0 auto; }
+    .tree-id { font-family: ui-monospace, monospace; font-weight: 700; font-size: 11px; }
+
+    main { flex: 1; padding: 12px 14px 28px; max-width: 1280px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .topbar { display: flex; flex-direction: column; gap: 8px; }
+    .nav-row { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+    .view-switcher { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; flex: 1; min-width: 0; }
+    .view-btn { padding: 5px 8px; min-height: 34px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .search-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .search-row input { flex: 1; min-width: 160px; min-height: 36px; background: var(--panel); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 7px 10px; font-size: 13px; }
+    .stamp-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); flex-wrap: wrap; }
+    .folder-scope-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); border-left-width: 4px; border-radius: 8px; padding: 8px 12px; font-size: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 10px; align-items: start; }
+    .slip { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 10px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+    .slip.is-parent { border-color: var(--parent-red); }
+    .slip.flash-return { box-shadow: 0 0 0 2px #ffffff; }
+    .breadcrumb { font-family: ui-monospace, monospace; font-size: 9.5px; color: var(--muted); }
+    .slip-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .slip-date-left { font-size: 9.5px; color: var(--muted); }
+    .slip-num-right { display: inline-flex; align-items: center; gap: 4px; }
+    button.slip-num-btn { font-family: ui-monospace, monospace; font-weight: 700; color: #000; background: #fff; border: 1px solid #fff; padding: 1px 6px; min-height: 22px; border-radius: 4px; font-size: 9.5px; }
+    button.slip-folder-btn { font-family: ui-monospace, monospace; font-weight: 700; font-size: 9.5px; padding: 1px 6px; min-height: 22px; border-radius: 4px; color: #000; border: 1px solid transparent; }
+    .role-badge { font-size: 9px; font-weight: 800; text-transform: uppercase; padding: 1px 5px; border-radius: 4px; }
+    .role-badge.parent { background: var(--parent-red); color: #fff; }
+    .role-badge.child { background: #262626; color: var(--muted); border: 1px solid var(--border); }
+    .card-hierarchy-drawer { background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 7px 8px; display: flex; flex-direction: column; gap: 5px; }
+    .card-hierarchy-list { display: flex; flex-wrap: wrap; gap: 4px; }
+    .card-ref-chip { font-family: ui-monospace, monospace; font-size: 10px; padding: 2px 7px; min-height: 24px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--text); }
+    .card-ref-chip.current { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
+    .parent-quote-context { background: #0b0d10; border-left: 3px solid var(--link-blue); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; }
+    .parent-quote-label { font-family: ui-monospace, monospace; font-size: 9.5px; font-weight: 700; color: var(--link-blue); text-transform: uppercase; }
+    .parent-quote-text { font-size: 11px; line-height: 1.35; color: #d4d4d8; font-style: italic; white-space: pre-wrap; }
+    .slip-quote { font-size: 13px; line-height: 1.45; color: #fff; white-space: pre-wrap; word-break: break-word; }
+    .slip-source { font-size: 10.5px; color: var(--iteration-yellow); font-family: ui-monospace, monospace; }
+    .wiki-pill { display: inline-flex; align-items: center; color: var(--link-blue); background: rgba(125, 211, 252, 0.12); border: 1px solid rgba(125, 211, 252, 0.35); border-radius: 5px; padding: 1px 5px; min-height: 22px; font-family: ui-monospace, monospace; font-size: 10.5px; }
+    .slip-footer { margin-top: auto; border-top: 1px dashed var(--border); padding-top: 6px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .child-pill { font-family: ui-monospace, monospace; font-size: 9.5px; padding: 3px 8px; min-height: 28px; border-radius: 999px; background: #222; color: #fff; border: 1px solid var(--border); }
+
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .inline-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .inline-form input, .inline-form select, .panel textarea, .edit-box input, .edit-box select, .edit-box textarea { background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 8px 10px; min-height: 36px; font-size: 13px; font-family: inherit; }
+    .entry-card { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 11px 12px; }
+    .edit-box { display: flex; flex-direction: column; gap: 8px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px; }
+    .done-text { text-decoration: line-through; color: var(--muted); }
+    .title-pill { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--tag-green); color: #000; }
+    .stopwatch-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; }
+    .stopwatch-readout { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; color: var(--iteration-yellow); margin-right: 4px; }
+    .subtask-list, .subgoal-list { display: flex; flex-direction: column; gap: 6px; border-left: 2px solid var(--border); padding-left: 10px; }
+    .subtask-row, .subgoal-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; background: var(--bg); padding: 7px 9px; border-radius: 6px; }
+    .bar-chart { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    .bar-row { display: grid; grid-template-columns: 140px 1fr auto; gap: 10px; align-items: center; font-size: 12px; }
+    .bar-track { height: 20px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--done-green); }
+    .bar-num { font-family: ui-monospace, monospace; font-weight: 700; text-align: right; white-space: nowrap; }
+    .stats-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+    .stat-label { font-size: 10px; text-transform: uppercase; color: var(--muted); }
+    .stat-val { font-family: ui-monospace, monospace; font-size: 16px; font-weight: 800; color: var(--tag-green); }
+    .stat-sub { font-size: 10.5px; color: var(--muted); }
+    .progress-track { height: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--done-green); }
+    .tracker-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .tracker-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+    .day-picker { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; width: 100%; }
+    .day-chip { min-height: 30px; padding: 2px; font-size: 10px; font-family: ui-monospace, monospace; border-radius: 5px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); }
+    .day-chip.selected { background: var(--link-blue); color: #000; border-color: var(--link-blue); font-weight: 800; }
+    .month-nav { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; font-family: ui-monospace, monospace; }
+    .cal-month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-dow { font-size: 9px; text-align: center; color: var(--muted); }
+    button.cal-day { min-height: 32px; font-size: 10px; text-align: center; padding: 5px 2px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); }
+    button.cal-day.empty { border-color: transparent; background: transparent; pointer-events: none; }
+    button.cal-day.scheduled { border-color: rgba(125, 211, 252, 0.55); color: var(--text); }
+    button.cal-day.done { background: var(--done-green); color: #000; border-color: var(--done-green); font-weight: 700; }
+    .month-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+    .month-pill { font-size: 10px; font-family: ui-monospace, monospace; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); }
+
+    .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; padding: 14px; z-index: 60; }
+    .backdrop.open { display: flex; }
+    .modal { background: var(--panel); border: 1px solid var(--border-strong); border-radius: 12px; width: 100%; max-width: 660px; max-height: 92vh; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .modal label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+    .modal input, .modal textarea, .modal select { background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 8px 10px; font-size: 14px; font-family: inherit; }
+    .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .link-chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .link-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; font-size: 11px; font-family: ui-monospace, monospace; }
+    .link-chip button { min-height: 22px; min-width: 22px; padding: 0 6px; font-size: 11px; }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+    @media (max-width: 820px) {
+      aside { position: fixed; left: 0; top: 0; height: 100vh; transform: translateX(-100%); }
+      aside.drawer-open { transform: translateX(0); display: flex; }
+      aside.collapsed { display: flex; transform: translateX(-100%); }
+      .bar-row { grid-template-columns: 96px 1fr auto; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg class="brand-logo" viewBox="0 0 32 32" aria-label="SlipBox logo">
+          <rect x="3" y="10" width="26" height="18" rx="3" fill="#0c0c0c" stroke="#ffffff" stroke-width="2" />
+          <rect x="7" y="4" width="18" height="7" rx="1.5" fill="#ffffff" />
+          <rect x="10" y="6.2" width="12" height="2.2" rx="1" fill="#dc2626" />
+          <rect x="7" y="15" width="18" height="3" rx="1" fill="#86efac" />
+          <rect x="7" y="20" width="12" height="2.5" rx="1" fill="#7dd3fc" />
+        </svg>
+        <h1>SlipBox</h1>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="primary" id="newFolderBtn">+ Folder</button>
+        <button class="icon-btn" id="closeDrawerBtn">✕</button>
+      </div>
+    </div>
+
+    <div class="drawer-backup-box">
+      <div class="section-title" style="margin-bottom:0;"><span>Backup</span><span>.JSON / .SVG</span></div>
+      <button type="button" class="primary" id="drawerExportMasterJsonBtn">Export Master Copy (.json)</button>
+      <button type="button" id="drawerImportMasterJsonBtn">Import Master Copy (.json)</button>
+      <button type="button" id="drawerExportLogoSvgBtn">Export Logo Icon (.svg)</button>
+    </div>
+
+    <div class="drawer-search-box" role="search" aria-label="Drawer Search Browser">
+      <div class="section-title" style="margin-bottom:0;"><span>Search Browser</span><span id="drawerResultCount"></span></div>
+      <div class="drawer-search-row">
+        <input id="drawerSearchInput" type="search" placeholder="Search quotes, journal, tags..." />
+        <button type="button" id="drawerClearSearchBtn">Clear</button>
+      </div>
+      <div class="scope-pills">
+        <button type="button" class="scope-pill active" data-scope="quotes">Quotes</button>
+        <button type="button" class="scope-pill" data-scope="journal">Journal</button>
+        <button type="button" class="scope-pill" data-scope="tags">Tags</button>
+      </div>
+      <div class="drawer-results" id="drawerSearchResults"></div>
+    </div>
+
+    <div>
+      <div class="section-title"><button type="button" class="inline-tag" style="background:none;border:none;padding:0;color:var(--muted);" data-collapse="tagMenu">▾ Tags (#in quotes)</button></div>
+      <div class="collapse-body tag-list" id="tagMenu"></div>
+    </div>
+
+    <div>
+      <div class="section-title">
+        <button type="button" class="inline-tag" style="background:none;border:none;padding:0;color:var(--muted);" data-collapse="folderList">▾ Main Folders (001+)</button>
+        <button id="showAllFoldersBtn">All Folders</button>
+      </div>
+      <div class="collapse-body" id="folderList"></div>
+    </div>
+
+    <div>
+      <div class="section-title"><button type="button" class="inline-tag" style="background:none;border:none;padding:0;color:var(--muted);" data-collapse="treeMenu">▾ Parent &amp; Child Tree</button></div>
+      <div class="collapse-body" id="treeMenu"></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div class="nav-row">
+        <button type="button" id="toggleDrawerBtn">☰ Drawer</button>
+        <div class="view-switcher">
+          <button type="button" class="view-btn active-view" data-view="cards">Cards</button>
+          <button type="button" class="view-btn" data-view="habits">Habits</button>
+          <button type="button" class="view-btn" data-view="goals">Goals</button>
+          <button type="button" class="view-btn" data-view="journal">Journal</button>
+          <button type="button" class="view-btn" data-view="todo">To-Do</button>
+        </div>
+      </div>
+
+      <div class="search-row">
+        <input id="searchInput" type="search" placeholder="Search ID, quote, source, or #tag..." />
+        <button type="button" id="orphanFilterBtn">Orphans</button>
+        <button type="button" id="clearFiltersBtn">Reset</button>
+        <button type="button" id="exportMdBtn">Export MD</button>
+      </div>
+
+      <div class="stamp-bar">
+        <span id="fileStamp"></span>
+        <span id="activeFilterLabel"></span>
+      </div>
+    </div>
+
+    <div id="viewContainer"></div>
+  </main>
+
+  <div class="backdrop" id="modalBackdrop">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="slip-top">
+        <span class="slip-date-left" id="modalBreadcrumbBadge"></span>
+        <div class="slip-num-right">
+          <button type="button" class="slip-num-btn" id="modalIdBadge">1</button>
+          <span class="role-badge parent" id="modalRoleBadge">Parent</span>
+          <button id="closeModalBtn">Close</button>
+        </div>
+      </div>
+
+      <label>Date &amp; Time<input id="editTimestamp" /></label>
+      <label>Folder (001 = Loose Entry Drawer)<select id="editFolder"></select></label>
+      <label>Card Number (e.g. 1, 1.a, 1.b, 2.b)<input id="editId" /></label>
+      <div id="modalParentQuoteBox"></div>
+      <label>Card Quote (#tag for drawer; [[ID]] to link)<textarea id="editQuote" rows="3"></textarea></label>
+
+      <div class="modal-box">
+        <div class="section-title" style="margin-bottom:0;">
+          <span>Reference Links</span>
+          <span id="editTagsPreview" style="color:var(--tag-green);text-transform:none;font-family:ui-monospace,monospace;"></span>
+        </div>
+        <div class="link-chip-row" id="editLinksList"></div>
+        <div class="inline-form">
+          <select id="connectSelect" style="flex:1;min-width:160px;"></select>
+          <input id="connectManualId" placeholder="Or card ID..." style="width:120px;" />
+          <button id="connectBtn">Add Link</button>
+        </div>
+      </div>
+
+      <div class="modal-box">
+        <div class="section-title" style="margin-bottom:0;">
+          <span>Referenced By (Backlinks)</span>
+          <button type="button" id="toggleBacklinkEditBtn" style="min-height:24px;padding:2px 8px;font-size:10px;">Edit</button>
+        </div>
+        <div class="link-chip-row" id="backlinksList"></div>
+      </div>
+
+      <label>Source / Citation (author, book, PDF, page)<input id="editSource" placeholder="e.g. Branden, Six Pillars, p. 42" /></label>
+
+      <div class="modal-box">
+        <div class="section-title" style="margin-bottom:0;"><span>Neighbor Map</span></div>
+        <div class="link-chip-row" id="neighborMapList"></div>
+      </div>
+
+      <div class="row-actions">
+        <button id="addChildBtn">+ Add Child</button>
+        <button class="primary" id="saveCardBtn">Save Card</button>
+        <button class="danger" id="deleteCardBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="backdrop" id="jsonModalBackdrop">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="slip-top">
+        <strong id="jsonModalTitle">Master Backup</strong>
+        <button id="closeJsonModalBtn">Close</button>
+      </div>
+      <input type="file" id="jsonFilePicker" accept=".json,application/json" style="display:none;" />
+      <textarea id="jsonExportArea" rows="12" placeholder="Pick a .json file below or paste Master JSON backup here..."></textarea>
+      <div class="row-actions">
+        <button type="button" id="pickJsonFileBtn" style="display:none;">Choose .JSON File</button>
+        <button class="primary" id="copyJsonBtn">Copy Text</button>
+        <button id="downloadDataUrlBtn">Save File</button>
+        <button class="done-btn" id="applyImportBtn" style="display:none;">Restore Master</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="3" y="10" width="26" height="18" rx="3" fill="#0c0c0c" stroke="#ffffff" stroke-width="2"/><rect x="7" y="4" width="18" height="7" rx="1.5" fill="#ffffff"/><rect x="10" y="6.2" width="12" height="2.2" rx="1" fill="#dc2626"/><rect x="7" y="15" width="18" height="3" rx="1" fill="#86efac"/><rect x="7" y="20" width="12" height="2.5" rx="1" fill="#7dd3fc"/></svg>`;
+    document.getElementById("faviconLink").href = `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}`;
+
+    const STORAGE_KEY = "slipbox_luhmann_suite_v23";
+    const FOLDER_PALETTE = ["#38bdf8", "#a78bfa", "#34d399", "#fb923c", "#f472b6", "#e5e5e5"];
+    const DOW_SHORT = ["S", "M", "T", "W", "T", "F", "S"];
+
+    function vibrateCompletion(pattern = [110, 50, 160]) {
+      try { if (navigator.vibrate) navigator.vibrate(pattern); } catch {}
+    }
+    function cloneData(obj) { return JSON.parse(JSON.stringify(obj)); }
+    function escapeHtml(s) { return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m])); }
+    function escapeRegExp(s) { return String(s ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+    function formatNow() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+    }
+    function dateStamp() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    function todayKey() { return dateStamp(); }
+    function formatDuration(totalSec) {
+      const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), rem = s % 60;
+      return h > 0 ? `${h}h ${m}m ${rem}s` : `${String(m).padStart(2, "0")}m ${String(rem).padStart(2, "0")}s`;
+    }
+    function getTodoElapsedSec(todo) {
+      const base = Number(todo.elapsedSec) || 0;
+      return todo.timerRunning && todo.timerStartedAt ? base + Math.max(0, Math.floor((Date.now() - todo.timerStartedAt) / 1000)) : base;
+    }
+    function extractWikiRefs(quote) { return [...String(quote || "").matchAll(/\[\[([^\]]+)\]\]/g)].map(m => m[1].trim()).filter(Boolean); }
+    function extractInlineTags(quote) { return [...new Set([...String(quote || "").matchAll(/(?:^|[\s(])#([A-Za-z0-9_-]+)/g)].map(m => m[1].toLowerCase()))]; }
+    function getCardTags(card) { return [...new Set([...(card.tags || []), ...extractInlineTags(card.quote)])]; }
+    function shiftDateKey(key, deltaDays) {
+      const [y, m, d] = String(key).split("-").map(Number);
+      if (!y || !m || !d) return "";
+      const dt = new Date(y, m - 1, d + deltaDays);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    }
+    function computeHabitStats(habit) {
+      const logs = Array.isArray(habit.logs) ? habit.logs : [];
+      const uniqueDates = [...new Set(logs.map(l => l.date).filter(Boolean))].sort();
+      const dateSet = new Set(uniqueDates);
+      const sched = Array.isArray(habit.scheduleDays) ? habit.scheduleDays : [0,1,2,3,4,5,6];
+      const schedSet = new Set(sched);
+      const milestone = Math.max(1, Number(habit.targetMilestone) || 15);
+      let bestStreak = 0, run = 0, prev = null;
+      uniqueDates.forEach(dk => { run = (prev && shiftDateKey(prev, 1) === dk) ? run + 1 : 1; if (run > bestStreak) bestStreak = run; prev = dk; });
+      let currentStreak = 0, cursor = todayKey();
+      if (!dateSet.has(cursor) && dateSet.has(shiftDateKey(cursor, -1))) cursor = shiftDateKey(cursor, -1);
+      while (dateSet.has(cursor)) { currentStreak += 1; cursor = shiftDateKey(cursor, -1); }
+      const last30Keys = Array.from({ length: 30 }, (_, i) => shiftDateKey(todayKey(), -i));
+      const scheduledLast30 = last30Keys.filter(dk => { const [y, m, d] = dk.split("-").map(Number); return schedSet.has(new Date(y, m - 1, d).getDay()); });
+      const hitScheduledLast30 = scheduledLast30.filter(dk => dateSet.has(dk)).length;
+      const adherencePct = scheduledLast30.length ? Math.round((hitScheduledLast30 / scheduledLast30.length) * 100) : 0;
+      const last30Logs = logs.filter(l => l.date && l.date >= shiftDateKey(todayKey(), -29)).length;
+      const monthCounts = {};
+      uniqueDates.forEach(dk => { const mk = dk.slice(0, 7); monthCounts[mk] = (monthCounts[mk] || 0) + 1; });
+      return { logEntriesCount: logs.length, activeDays: uniqueDates.length, last30Logs, currentStreak, bestStreak, adherencePct, hitScheduledLast30, scheduledLast30Count: scheduledLast30.length, milestone, lastLogDate: uniqueDates[uniqueDates.length - 1] || "None", monthCounts };
+    }
+
+    const defaultState = {
+      lastSavedAt: formatNow(),
+      folders: [
+        { id: "001", name: "Entry Drawer", color: "#38bdf8" },
+        { id: "002", name: "Craft & Studies", color: "#34d399" }
+      ],
+      cards: [
+        { id: "1", folderId: "001", parentId: null, source: "", createdAt: "2026-12-29 05:00:00 AM", quote: "Whatever it is that you want, it will come with responsibility and maintenance of the responsibility. See [[1.a]] #maxims", tags: ["maxims"], links: ["1.a"] },
+        { id: "1.a", folderId: "001", parentId: "1", source: "", createdAt: "2026-12-29 05:05:00 AM", quote: "Maintenance turns an initial burst of energy into a recurring schedule—worth comparing with [[2]].", tags: [], links: ["2"] },
+        { id: "2", folderId: "002", parentId: null, source: "", createdAt: "2026-12-29 06:10:00 AM", quote: "Backward page-counting keeps diploma modules moving without burnout. #studies", tags: ["studies"], links: [] }
+      ],
+      journalEntries: [
+        { id: "j1", title: "Pacing check", folderId: "", text: "Steady pacing on coursework, music, and art.", createdAt: formatNow() }
+      ],
+      todos: [{ id: "t1", title: "Mow the lawn", horizon: "short-term", done: false, completedAt: "", doneCount: 3, elapsedSec: 0, timerRunning: false, timerStartedAt: null, subtasks: [{ id: "st1", title: "Edge sidewalks", done: true }, { id: "st2", title: "Bag clippings", done: false }] }],
+      goals: [{ id: "g1", name: "Complete Diploma Program", horizon: "long-term", count: 12, target: 20, hit: false, subGoals: [{ id: "sg1", title: "Math module", count: 4, target: 5 }, { id: "sg2", title: "History module", count: 8, target: 15 }] }],
+      habits: [{ id: "h1", name: "Neighborhood Walk", totalDone: 14, targetMilestone: 15, hit: false, scheduleDays: [1, 3, 5], logs: [{ date: "2026-11-28" }, { date: "2026-12-24" }, { date: "2026-12-26" }, { date: "2026-12-28" }] }]
+    };
+
+    function sanitizeState(data, fallbackFolders) {
+      const base = cloneData(defaultState);
+      const src = data && typeof data === "object" ? data : {};
+      const folderList = (Array.isArray(src.folders) ? src.folders : fallbackFolders).filter(f => f && f.id && f.id !== "NOTES");
+      const validIds = new Set(folderList.map(f => f.id));
+      const firstId = folderList[0]?.id || "001";
+
+      const rawJournal = Array.isArray(src.journalEntries) ? src.journalEntries : base.journalEntries;
+      const migratedJournal = rawJournal.map(j => {
+        const fid = j.folderId && validIds.has(j.folderId) ? j.folderId : "";
+        const title = (j.title ?? j.feeling ?? "").trim();
+        return { id: j.id || `j_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, title, folderId: fid, text: j.text || "", createdAt: j.createdAt || formatNow() };
+      });
+      if (Array.isArray(src.quickNotes) && src.quickNotes.length) {
+        const seen = new Set(migratedJournal.map(j => j.id));
+        src.quickNotes.forEach(n => {
+          const jid = n.id && !seen.has(n.id) ? n.id : `jn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          seen.add(jid);
+          migratedJournal.push({
+            id: jid,
+            title: (n.title || "Note").trim(),
+            folderId: n.folderId && validIds.has(n.folderId) ? n.folderId : firstId,
+            text: n.text || "",
+            createdAt: n.createdAt || formatNow()
+          });
+        });
+      }
+
+      return {
+        ...base,
+        ...src,
+        folders: folderList,
+        cards: (Array.isArray(src.cards) ? src.cards : base.cards).map(c => {
+          const copy = { source: "", links: [], ...c, folderId: validIds.has(c.folderId) ? c.folderId : firstId, tags: [...new Set([...(c.tags || []), ...extractInlineTags(c.quote)])] };
+          delete copy.folderLinks;
+          return copy;
+        }),
+        journalEntries: migratedJournal,
+        todos: (Array.isArray(src.todos) ? src.todos : base.todos).map(t => ({ subtasks: [], completedAt: "", elapsedSec: 0, timerRunning: false, timerStartedAt: null, ...t })),
+        goals: (Array.isArray(src.goals) ? src.goals : base.goals).map(g => ({ subGoals: [], ...g })),
+        habits: (Array.isArray(src.habits) ? src.habits : base.habits).map(h => ({ scheduleDays: [0,1,2,3,4,5,6], logs: [], ...h }))
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("slipbox_luhmann_suite_v24") || localStorage.getItem("slipbox_luhmann_suite_v22") || localStorage.getItem("slipbox_luhmann_suite_v21");
+        if (!raw) return cloneData(defaultState);
+        const parsed = JSON.parse(raw);
+        return sanitizeState(parsed.masterData ? parsed.masterData : parsed, defaultState.folders);
+      } catch { return cloneData(defaultState); }
+    }
+
+    let state = loadState();
+    let activeView = "cards", activeFolderId = null, journalFolderFilter = "ALL", activeTag = null, orphansOnly = false, activeCardId = null, returnCardId = null;
+    let savedScrollY = 0, expandedIds = new Set(["1"]), openCardHierarchyIds = new Set(), habitMonthOffset = 0, drawerSearchScope = "quotes";
+    let newHabitDays = [1, 3, 5], editingJournalId = null, editingHabitId = null, editingGoalId = null;
+    let draftLinks = [], backlinkEditMode = false, exportMimeType = "application/json", exportFilename = `slipbox-master-copy-${dateStamp()}.json`;
+
+    function saveState() {
+      state.lastSavedAt = formatNow();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      const el = document.getElementById("fileStamp");
+      if (el) el.textContent = `Stamped: ${state.lastSavedAt}`;
+    }
+    function switchToView(viewName) {
+      activeView = viewName;
+      document.querySelectorAll(".view-btn").forEach(b => b.classList.toggle("active-view", b.dataset.view === viewName));
+      renderActiveView();
+    }
+    function closeDrawer() {
+      document.getElementById("sidebar").classList.remove("drawer-open");
+      document.getElementById("drawerBackdrop").classList.remove("open");
+    }
+    function selectFolderScope(folderId, highlightCardId = null) {
+      activeFolderId = folderId || null;
+      journalFolderFilter = folderId || "ALL";
+      activeTag = null;
+      switchToView("cards");
+      renderAll(highlightCardId);
+      closeDrawer();
+    }
+    function getParentContextCard(card) {
+      if (!card) return null;
+      if (card.parentId) { const p = state.cards.find(c => c.id === card.parentId); if (p) return p; }
+      if (card.id.includes(".")) { const prefix = card.id.split(".").slice(0, -1).join("."); const p = state.cards.find(c => c.id === prefix); if (p) return p; }
+      return null;
+    }
+    function getHierarchyCardsForCard(card) {
+      const root = getParentContextCard(card) || (card.parentId ? null : card);
+      if (!root) return [card];
+      const branch = state.cards.filter(c => c.id === root.id || c.parentId === root.id || c.id.startsWith(`${root.id}.`));
+      return branch.length ? branch : [card];
+    }
+    function renderParentQuoteHtml(card) {
+      const p = getParentContextCard(card);
+      return p ? `<div class="parent-quote-context" data-parent-jump="${escapeHtml(p.id)}"><div class="parent-quote-label">Parent Quote · #${escapeHtml(p.id)}</div><div class="parent-quote-text">“${escapeHtml(p.quote || "Untitled")}”</div></div>` : "";
+    }
+    function formatQuoteRich(quote) {
+      const escaped = escapeHtml(quote || "");
+      const withWiki = escaped.replace(/\[\[([^\]]+)\]\]/g, (_, id) => `<button type="button" class="wiki-pill" data-wiki="${escapeHtml(id.trim())}">[[${escapeHtml(id.trim())}]]</button>`);
+      return withWiki.replace(/(^|[\s(])#([A-Za-z0-9_-]+)/g, (_, lead, tag) => `${lead}<button type="button" class="inline-tag" data-inline-tag="${escapeHtml(tag.toLowerCase())}"><span class="tag-hash-ghost">#</span>${escapeHtml(tag)}</button>`);
+    }
+    function getBacklinks(cardId) { return state.cards.filter(c => c.id !== cardId && ((c.links || []).includes(cardId) || extractWikiRefs(c.quote).includes(cardId))).map(c => c.id); }
+    function removeBacklinkFromSource(sourceId, targetId) {
+      const src = state.cards.find(c => c.id === sourceId); if (!src) return;
+      src.links = (src.links || []).filter(id => id !== targetId);
+      const rx = new RegExp(`\\[\\[\\s*${escapeRegExp(targetId)}\\s*\\]\\]`, "g");
+      src.quote = String(src.quote || "").replace(rx, "").replace(/\s{2,}/g, " ").trim();
+      src.tags = extractInlineTags(src.quote);
+      saveState();
+    }
+    function isOrphanCard(card) {
+      const hasKids = state.cards.some(c => c.parentId === card.id);
+      const hasLinks = (card.links || []).length > 0 || extractWikiRefs(card.quote).length > 0;
+      const hasBack = getBacklinks(card.id).length > 0;
+      return !card.parentId && !hasKids && !hasLinks && !hasBack;
+    }
+    function getBreadcrumb(card) {
+      const chain = [card.id]; let cur = card; const guard = new Set([card.id]);
+      while (cur.parentId && !guard.has(cur.parentId)) { guard.add(cur.parentId); const p = state.cards.find(c => c.id === cur.parentId); if (!p) break; chain.unshift(p.id); cur = p; }
+      return `${card.folderId ? `${card.folderId} > ` : ""}${chain.map(id => `#${id}`).join(" > ")}`;
+    }
+    function nextFolderCode() { const nums = state.folders.map(f => parseInt(f.id, 10)).filter(n => !Number.isNaN(n)); return String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, "0"); }
+    function nextRootCardId(folderId) { const nums = state.cards.filter(c => c.folderId === folderId && !c.parentId).map(c => parseInt(c.id, 10)).filter(n => !Number.isNaN(n)); return String((nums.length ? Math.max(...nums) : 0) + 1); }
+    function nextChildId(parent) {
+      const kids = state.cards.filter(c => c.parentId === parent.id), alpha = "abcdefghijklmnopqrstuvwxyz";
+      const used = new Set(kids.map(c => c.id.slice(parent.id.length).replace(/^\./, "").split(".")[0]));
+      for (const ch of alpha) if (!used.has(ch)) return `${parent.id}.${ch}`;
+      return `${parent.id}.${kids.length + 1}`;
+    }
+    function createParentCard(folderId, initialQuote = "") {
+      const folder = state.folders.find(f => f.id === folderId) || state.folders[0]; if (!folder) return;
+      const id = nextRootCardId(folder.id);
+      state.cards.push({ id, folderId: folder.id, parentId: null, source: "", createdAt: formatNow(), quote: initialQuote, tags: extractInlineTags(initialQuote), links: [] });
+      saveState(); renderAll(); openModal(id, id);
+    }
+    function createChildCard(parentId) {
+      const parent = state.cards.find(c => c.id === parentId); if (!parent) return;
+      const id = nextChildId(parent);
+      state.cards.push({ id, folderId: parent.folderId, parentId: parent.id, source: "", createdAt: formatNow(), quote: "", tags: [], links: [] });
+      expandedIds.add(parent.id); saveState(); renderAll(); openModal(id, parent.id);
+    }
+    function deleteCardAndTags(cardId) {
+      state.cards = state.cards.filter(c => c.id !== cardId).map(c => ({ ...c, parentId: c.parentId === cardId ? null : c.parentId, links: (c.links || []).filter(l => l !== cardId) }));
+      const rem = new Set(state.cards.flatMap(c => getCardTags(c)));
+      if (activeTag && !rem.has(activeTag)) activeTag = null;
+    }
+    function deleteFolder(folderId) {
+      const folder = state.folders.find(f => f.id === folderId); if (!folder) return;
+      const inFolder = state.cards.filter(c => c.folderId === folderId);
+      if (!confirm(`Delete folder ${folder.id} "${folder.name}" and ${inFolder.length} card(s)?`)) return;
+      const removedIds = new Set(inFolder.map(c => c.id));
+      state.folders = state.folders.filter(f => f.id !== folderId);
+      state.cards = state.cards.filter(c => c.folderId !== folderId).map(c => ({ ...c, parentId: removedIds.has(c.parentId) ? null : c.parentId, links: (c.links || []).filter(l => !removedIds.has(l)) }));
+      state.journalEntries = (state.journalEntries || []).map(j => j.folderId === folderId ? { ...j, folderId: "" } : j);
+      if (activeFolderId === folderId) activeFolderId = null;
+      if (journalFolderFilter === folderId) journalFolderFilter = "ALL";
+      saveState(); renderAll();
+    }
+    function focusCardInList(targetId) {
+      const el = document.querySelector(`[data-card-id="${CSS.escape(targetId)}"]`);
+      if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("flash-return"); setTimeout(() => el.classList.remove("flash-return"), 900); return true; }
+      return false;
+    }
+    function cycleChildCard(cardId, direction) {
+      const card = state.cards.find(c => c.id === cardId); if (!card) return;
+      const scoped = activeFolderId ? state.cards.filter(c => c.folderId === activeFolderId) : state.cards.filter(c => c.folderId === card.folderId);
+      const seq = scoped.length ? scoped : state.cards;
+      if (seq.length <= 1) return;
+      const idx = seq.findIndex(c => c.id === card.id);
+      const target = seq[(idx + direction + seq.length) % seq.length];
+      if (target) openModal(target.id, document.getElementById("modalBackdrop").classList.contains("open") ? (returnCardId || target.id) : card.id);
+    }
+    function getFilteredCards() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase().replace(/^#/, "");
+      return state.cards.filter(c => {
+        const folderOk = !activeFolderId || c.folderId === activeFolderId;
+        const tags = getCardTags(c);
+        const tagOk = !activeTag || tags.includes(activeTag);
+        const orphanOk = !orphansOnly || isOrphanCard(c);
+        const searchOk = !q || c.id.toLowerCase().includes(q) || (c.quote || "").toLowerCase().includes(q) || (c.source || "").toLowerCase().includes(q) || tags.some(t => t.includes(q));
+        return folderOk && tagOk && orphanOk && searchOk;
+      });
+    }
+
+    function renderDrawerSearchBrowser() {
+      const cleanQ = document.getElementById("drawerSearchInput").value.trim().toLowerCase().replace(/^#/, "");
+      const resultsEl = document.getElementById("drawerSearchResults"), countEl = document.getElementById("drawerResultCount"), results = [];
+      if (drawerSearchScope === "quotes") {
+        state.cards.filter(c => !cleanQ ? (!activeFolderId || c.folderId === activeFolderId) : (c.id.toLowerCase().includes(cleanQ) || (c.quote || "").toLowerCase().includes(cleanQ) || (c.source || "").toLowerCase().includes(cleanQ) || getCardTags(c).some(t => t.includes(cleanQ)))).forEach(c => {
+          const f = state.folders.find(x => x.id === c.folderId);
+          results.push({ badge: `QUOTE #${c.id}`, badgeClass: "kind-quote", meta: f ? `${f.id} · ${f.name}` : "", snippet: c.quote || "Untitled", onSelect: () => { selectFolderScope(c.folderId || null, c.id); focusCardInList(c.id); } });
+        });
+      } else if (drawerSearchScope === "tags") {
+        const counts = new Map(); state.cards.forEach(c => getCardTags(c).forEach(t => counts.set(t, (counts.get(t) || 0) + 1)));
+        [...counts.entries()].filter(([t]) => !cleanQ || t.includes(cleanQ)).sort((a, b) => a[0].localeCompare(b[0])).forEach(([tag, cnt]) => {
+          results.push({ badge: "TAG", badgeClass: "kind-tag", meta: `${cnt} card(s)`, snippet: `#${tag}`, onSelect: () => { activeTag = tag; switchToView("cards"); renderAll(); closeDrawer(); } });
+        });
+      } else {
+        (state.journalEntries || []).filter(j => !cleanQ || (j.text || "").toLowerCase().includes(cleanQ) || (j.title || "").toLowerCase().includes(cleanQ)).forEach(j => {
+          const f = state.folders.find(x => x.id === j.folderId);
+          results.push({ badge: "JOURNAL", badgeClass: "kind-journal", meta: j.title || (f ? `${f.id} · ${f.name}` : ""), snippet: j.text || "", onSelect: () => { journalFolderFilter = j.folderId || "ALL"; switchToView("journal"); renderAll(); closeDrawer(); } });
+        });
+      }
+      countEl.textContent = `${results.length} found`;
+      resultsEl.innerHTML = results.length ? "" : `<div class="slip-date-left">No matching items.</div>`;
+      results.slice(0, 40).forEach(item => {
+        const btn = document.createElement("button"); btn.type = "button"; btn.className = "drawer-result-item";
+        btn.innerHTML = `<div class="result-meta"><span class="result-kind ${item.badgeClass}">${escapeHtml(item.badge)}</span><span class="slip-date-left">${escapeHtml(item.meta)}</span></div><div class="result-snippet">${escapeHtml(item.snippet)}</div>`;
+        btn.onclick = item.onSelect; resultsEl.appendChild(btn);
+      });
+    }
+
+    function renderFolders() {
+      const el = document.getElementById("folderList"); el.innerHTML = "";
+      state.folders.forEach((folder, idx) => {
+        const color = folder.color || FOLDER_PALETTE[idx % FOLDER_PALETTE.length];
+        const cardCount = state.cards.filter(c => c.folderId === folder.id).length;
+        const journalCount = (state.journalEntries || []).filter(j => j.folderId === folder.id).length;
+        const wrap = document.createElement("div");
+        wrap.className = `folder-item ${activeFolderId === folder.id ? "active" : ""}`;
+        wrap.style.borderLeftColor = color;
+        wrap.innerHTML = `
+          <div class="folder-head"><span class="folder-code" style="background:${color};">${escapeHtml(folder.id)}</span><span class="folder-name">${escapeHtml(folder.name)}</span><span style="font-size:10px;color:var(--muted);">${cardCount}c · ${journalCount}j</span><button type="button" class="icon-btn more-btn">•••</button></div>
+          <div class="folder-menu"><button type="button" class="rename-folder-btn">Rename</button><button type="button" class="danger delete-folder-btn">Delete</button></div>
+          <div class="folder-actions"><button type="button" class="add-parent-btn">+ Parent</button><input type="color" class="folder-color-picker" value="${color}" /></div>
+        `;
+        wrap.querySelector(".folder-head").onclick = e => { if (!e.target.closest(".more-btn")) selectFolderScope(activeFolderId === folder.id ? null : folder.id); };
+        const menu = wrap.querySelector(".folder-menu");
+        wrap.querySelector(".more-btn").onclick = e => { e.stopPropagation(); document.querySelectorAll(".folder-menu.open").forEach(m => { if (m !== menu) m.classList.remove("open"); }); menu.classList.toggle("open"); };
+        wrap.querySelector(".add-parent-btn").onclick = e => { e.stopPropagation(); closeDrawer(); createParentCard(folder.id); };
+        wrap.querySelector(".rename-folder-btn").onclick = e => { e.stopPropagation(); const name = prompt("Folder name:", folder.name); if (name?.trim()) { folder.name = name.trim(); saveState(); renderAll(); } };
+        wrap.querySelector(".delete-folder-btn").onclick = e => { e.stopPropagation(); deleteFolder(folder.id); };
+        wrap.querySelector(".folder-color-picker").oninput = e => { e.stopPropagation(); folder.color = e.target.value; saveState(); renderAll(); };
+        el.appendChild(wrap);
+      });
+    }
+
+    function renderTags() {
+      const menu = document.getElementById("tagMenu"), counts = new Map();
+      state.cards.forEach
