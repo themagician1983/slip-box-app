@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link id="faviconLink" rel="icon" type="image/svg+xml" href="" />
+  <title>SlipBox — Luhmann Zettelkasten</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --panel: #0c0c0c;
+      --card: #141414;
+      --card-hover: #1c1c1c;
+      --text: #ffffff;
+      --muted: #a3a3a3;
+      --border: #2e2e2e;
+      --border-strong: #ffffff;
+      --parent-red: #dc2626;
+      --iteration-yellow: #facc15;
+      --tag-green: #86efac;
+      --tag-green-ghost: rgba(134, 239, 172, 0.34);
+      --done-green: #22c55e;
+      --link-blue: #7dd3fc;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+    }
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; z-index: 35; }
+    .drawer-backdrop.open { display: block; }
+    aside {
+      width: 310px; background: var(--panel); border-right: 1px solid var(--border);
+      padding: 14px; display: flex; flex-direction: column; gap: 12px;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 40;
+    }
+    aside.collapsed { display: none; }
+    .brand { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .brand-mark { display: inline-flex; align-items: center; gap: 8px; }
+    .brand-logo { width: 28px; height: 28px; flex: 0 0 auto; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--card); padding: 2px; }
+    .brand h1 { font-size: 16px; margin: 0; letter-spacing: 0.6px; text-transform: uppercase; }
+    button {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 9px; min-height: 34px; font-size: 12px; cursor: pointer;
+    }
+    button:hover { background: var(--card-hover); border-color: var(--text); }
+    button.active-view, button.primary { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
+    button.done-btn { background: var(--done-green); color: #000000; border-color: var(--done-green); font-weight: 700; }
+    button.danger { border-color: rgba(220, 38, 38, 0.65); color: #fca5a5; }
+    button.danger:hover { background: var(--parent-red); color: #ffffff; border-color: var(--parent-red); }
+    button.card-del-btn {
+      min-width: 32px; min-height: 28px; padding: 0 7px; font-weight: 800;
+      color: #fca5a5; border-color: rgba(220, 38, 38, 0.65);
+    }
+    button.card-del-btn:hover { background: var(--parent-red); color: #ffffff; border-color: var(--parent-red); }
+    .icon-btn { min-width: 32px; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; padding: 0 7px; font-weight: 700; }
+    .section-title { font-size: 11px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.9px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+    .collapse-body.hidden { display: none; }
+    .drawer-backup-box, .drawer-search-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+    .drawer-search-row { display: flex; gap: 6px; align-items: center; }
+    .drawer-search-row input { flex: 1; min-width: 0; min-height: 36px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 7px 10px; font-size: 13px; }
+    .scope-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+    .scope-pill { font-size: 10px; padding: 3px 8px; min-height: 26px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); }
+    .scope-pill.active { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
+    .drawer-results { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+    .drawer-result-item { text-align: left; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
+    .drawer-result-item:hover { border-color: var(--border-strong); background: var(--card-hover); }
+    .result-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10px; }
+    .result-kind { font-family: ui-monospace, monospace; font-weight: 800; text-transform: uppercase; padding: 1px 5px; border-radius: 4px; font-size: 9px; }
+    .kind-tag { background: var(--tag-green); color: #000; }
+    .kind-quote { background: #ffffff; color: #000; }
+    .kind-journal { background: var(--link-blue); color: #000; }
+    .result-snippet { font-size: 12px; color: var(--text); line-height: 1.35; overflow-wrap: anywhere; word-break: break-word; }
+    .folder-item { position: relative; border: 1px solid var(--border); border-left-width: 4px; border-radius: 8px; padding: 8px; margin-bottom: 8px; background: var(--card); }
+    .folder-item.active { border-color: var(--border-strong); box-shadow: 0 0 0 1px var(--border-strong); }
+    .folder-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; cursor: pointer; }
+    .folder-code { font-family: ui-monospace, monospace; font-weight: 700; font-size: 10px; padding: 2px 5px; border-radius: 4px; color: #000; }
+    .folder-name { font-size: 12px; font-weight: 600; flex: 1; }
+    .folder-actions { display: flex; gap: 6px; margin-top: 7px; align-items: center; }
+    .folder-color-picker { width: 32px; height: 34px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: transparent; }
+    .folder-menu { display: none; position: absolute; right: 8px; top: 44px; z-index: 20; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px; flex-direction: column; gap: 4px; min-width: 110px; }
+    .folder-menu.open { display: flex; }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag-btn { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; padding: 3px 8px; min-height: 28px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--tag-green); }
+    .tag-hash-ghost { color: var(--tag-green-ghost); font-weight: 700; }
+    .tag-btn.active { background: var(--tag-green); color: #000; border-color: var(--tag-green); font-weight: 700; }
+    .inline-tag { display: inline-flex; align-items: center; background: #102016; border: 1px solid rgba(134, 239, 172, 0.35); border-radius: 999px; padding: 1px 7px; font-size: 10px; color: var(--tag-green); }
+    .tree-children { margin-left: 14px; border-left: 1px solid var(--border); padding-left: 6px; display: none; }
+    .tree-children.open { display: block; }
+    .tree-row { display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 6px; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .caret { width: 16px; color: var(--muted); flex: 0 0 auto; }
+    .tree-id { font-family: ui-monospace, monospace; font-weight: 700; font-size: 11px; }
+
+    main { flex: 1; padding: 12px 14px 28px; max-width: 1280px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .topbar { display: flex; flex-direction: column; gap: 8px; }
+    .nav-row { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+    .view-switcher { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; flex: 1; min-width: 0; }
+    .view-btn { padding: 5px 8px; min-height: 34px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .search-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .search-row input { flex: 1; min-width: 160px; min-height: 36px; background: var(--panel); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 7px 10px; font-size: 13px; }
+    .mode-pills { display: inline-flex; gap: 4px; align-items: center; }
+    .mode-pill { min-height: 34px; padding: 4px 9px; font-size: 11px; border-radius: 6px; }
+    .mode-pill.active { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
+    .stamp-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); flex-wrap: wrap; }
+    .folder-scope-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--border); border-left-width: 4px; border-radius: 8px; padding: 8px 12px; font-size: 12px; }
+    .branch-jump-strip { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; }
+    .branch-jump-btn { font-family: ui-monospace, monospace; font-size: 10.5px; min-height: 28px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; flex: 0 0 auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 10px; align-items: start; }
+    .outline-list { display: flex; flex-direction: column; gap: 7px; }
+    .slip { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 10px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+    .slip.is-parent { border-color: var(--parent-red); }
+    .slip.is-child-outline { margin-left: 18px; border-left-width: 3px; }
+    .slip.flash-return { box-shadow: 0 0 0 2px #ffffff; }
+    .slip-head-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .slip-head-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    button.branch-fold-btn {
+      min-width: 28px; width: 28px; height: 28px; min-height: 28px; padding: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 6px; border: 1px solid var(--border); background: var(--bg);
+      color: var(--text); font-family: ui-monospace, monospace; font-size: 13px; font-weight: 800;
+      flex: 0 0 auto; align-self: flex-start; transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+    }
+    button.branch-fold-btn.open { transform: rotate(90deg); background: #ffffff; color: #000000; border-color: #ffffff; }
+    .branch-fold-spacer { width: 28px; flex: 0 0 auto; }
+    .slip-title { font-size: 13px; font-weight: 700; color: var(--tag-green); line-height: 1.25; }
+    .breadcrumb { font-family: ui-monospace, monospace; font-size: 9.5px; color: var(--muted); }
+    .slip-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .slip-date-left { font-size: 9.5px; color: var(--muted); }
+    .slip-num-right { display: inline-flex; align-items: center; gap: 4px; }
+    button.slip-num-btn { font-family: ui-monospace, monospace; font-weight: 700; color: #000; background: #fff; border: 1px solid #fff; padding: 1px 6px; min-height: 22px; border-radius: 4px; font-size: 9.5px; }
+    button.slip-folder-btn { font-family: ui-monospace, monospace; font-weight: 700; font-size: 9.5px; padding: 1px 6px; min-height: 22px; border-radius: 4px; color: #000; border: 1px solid transparent; }
+    .role-badge { font-size: 9px; font-weight: 800; text-transform: uppercase; padding: 1px 5px; border-radius: 4px; }
+    .role-badge.parent { background: var(--parent-red); color: #fff; }
+    .role-badge.child { background: #262626; color: var(--muted); border: 1px solid var(--border); }
+    .role-badge.grooved { background: var(--done-green); color: #000; border: 1px solid var(--done-green); }
+    .card-hierarchy-drawer { background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 7px 8px; display: flex; flex-direction: column; gap: 5px; }
+    .card-hierarchy-list { display: flex; flex-wrap: wrap; gap: 4px; }
+    .card-ref-chip { font-family: ui-monospace, monospace; font-size: 10px; padding: 2px 7px; min-height: 24px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--text); }
+    .card-ref-chip.current { background: #ffffff; color: #000000; border-color: #ffffff; font-weight: 700; }
+    .parent-quote-context { background: #0b0d10; border-left: 3px solid var(--link-blue); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; }
+    .parent-quote-label { font-family: ui-monospace, monospace; font-size: 9.5px; font-weight: 700; color: var(--link-blue); text-transform: uppercase; }
+    .parent-quote-text { font-size: 11px; line-height: 1.35; color: #d4d4d8; font-style: italic; white-space: pre-wrap; }
+    .slip-quote { font-size: 13px; line-height: 1.45; color: #fff; white-space: pre-wrap; word-break: break-word; }
+    .slip-source { font-size: 10.5px; color: var(--iteration-yellow); font-family: ui-monospace, monospace; }
+    .wiki-pill { display: inline-flex; align-items: center; color: var(--link-blue); background: rgba(125, 211, 252, 0.12); border: 1px solid rgba(125, 211, 252, 0.35); border-radius: 5px; padding: 1px 5px; min-height: 22px; font-family: ui-monospace, monospace; font-size: 10.5px; }
+    .slip-footer { margin-top: auto; border-top: 1px dashed var(--border); padding-top: 6px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .child-pill { font-family: ui-monospace, monospace; font-size: 9.5px; padding: 3px 8px; min-height: 28px; border-radius: 999px; background: #222; color: #fff; border: 1px solid var(--border); }
+
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .inline-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .inline-form input, .inline-form select, .panel textarea, .edit-box input, .edit-box select, .edit-box textarea { background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 8px 10px; min-height: 36px; font-size: 13px; font-family: inherit; }
+    .entry-card { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 11px 12px; }
+    .edit-box { display: flex; flex-direction: column; gap: 8px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px; }
+    .done-text { text-decoration: line-through; color: var(--muted); }
+    .title-pill { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--tag-green); color: #000; }
+    .stopwatch-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; }
+    .stopwatch-readout { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; color: var(--iteration-yellow); margin-right: 4px; }
+    .onigiri-timer { background: #f4f4f5; color: #09090b; border: 1px solid #d4d4d8; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .onigiri-ticks { display: grid; grid-template-columns: repeat(28, 1fr); gap: 2px; height: 14px; align-items: end; }
+    .onigiri-tick { height: 100%; background: #a1a1aa; border-radius: 1px; }
+    .onigiri-tick.active { background: var(--parent-red); height: 115%; }
+    .onigiri-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .onigiri-clock { font-family: ui-monospace, monospace; font-size: 16px; font-weight: 800; color: #09090b; }
+    .onigiri-timer button { background: #ffffff; color: #09090b; border-color: #a1a1aa; min-height: 28px; padding: 2px 8px; font-size: 11px; }
+    .onigiri-timer button.primary { background: #09090b; color: #ffffff; border-color: #09090b; }
+    .subtask-list, .subgoal-list { display: flex; flex-direction: column; gap: 6px; border-left: 2px solid var(--border); padding-left: 10px; }
+    .subtask-row, .subgoal-row { display: flex; flex-direction: column; gap: 6px; font-size: 12px; background: var(--bg); padding: 8px 9px; border-radius: 6px; }
+    .subgoal-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .bar-chart { display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    .bar-row { display: grid; grid-template-columns: 140px 1fr auto; gap: 10px; align-items: center; font-size: 12px; }
+    .bar-track { height: 20px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--done-green); }
+    .bar-num { font-family: ui-monospace, monospace; font-weight: 700; text-align: right; white-space: nowrap; }
+    .stats-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+    .stat-label { font-size: 10px; text-transform: uppercase; color: var(--muted); }
+    .stat-val { font-family: ui-monospace, monospace; font-size: 16px; font-weight: 800; color: var(--tag-green); }
+    .stat-sub { font-size: 10.5px; color: var(--muted); }
+    .habit-chart-box { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .habit-line-svg { width: 100%; height: 170px; display: block; overflow: visible; }
+    .milestone-ladder { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .mile-step { font-family: ui-monospace, monospace; font-size: 10px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); }
+    .mile-step.reached { background: rgba(34, 197, 94, 0.2); border-color: var(--done-green); color: var(--tag-green); font-weight: 700; }
+    .mile-step.current { background: #ffffff; border-color: #ffffff; color: #000000; font-weight: 800; }
+    .mile-step.grooved { background: var(--done-green); border-color: var(--done-green); color: #000000; font-weight: 800; }
+    .progress-track { height: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--done-green); }
+    .tracker-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .tracker-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 9px; }
+    .tracker-card.is-grooved { border-color: var(--done-green); }
+    .day-picker { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; width: 100%; }
+    .day-chip { min-height: 30px; padding: 2px; font-size: 10px; font-family: ui-monospace, monospace; border-radius: 5px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); }
+    .day-chip.selected { background: var(--link-blue); color: #000; border-color: var(--link-blue); font-weight: 800; }
+    .month-nav { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; font-family: ui-monospace, monospace; }
+    .cal-month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-dow { font-size: 9px; text-align: center; color: var(--muted); }
+    button.cal-day { min-height: 32px; font-size: 10px; text-align: center; padding: 5px 2px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); }
+    button.cal-day.empty { border-color: transparent; background: transparent; pointer-events: none; }
+    button.cal-day.scheduled { border-color: rgba(125, 211, 252, 0.55); color: var(--text); }
+    button.cal-day.done { background: var(--done-green); color: #000; border-color: var(--done-green); font-weight: 700; }
+    .month-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+    .month-pill { font-size: 10px; font-family: ui-monospace, monospace; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); }
+    .subtab-row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; padding: 14px; z-index: 60; }
+    .backdrop.open { display: flex; }
+    .modal { background: var(--panel); border: 1px solid var(--border-strong); border-radius: 12px; width: 100%; max-width: 660px; max-height: 92vh; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .modal label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+    .modal input, .modal textarea, .modal select { background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 8px 10px; font-size: 14px; font-family: inherit; }
+    .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .history-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 10.5px; color: var(--muted); }
+    .link-chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .link-chip { display: inline-flex; align-items: center; gap: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; font-size: 11px; font-family: ui-monospace, monospace; }
+    .link-chip button { min-height: 22px; min-width: 22px; padding: 0 6px; font-size: 11px; }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+    @media (max-width: 820px) {
+      aside { position: fixed; left: 0; top: 0; height: 100vh; transform: translateX(-100%); }
+      aside.drawer-open { transform: translateX(0); display: flex; }
+      aside.collapsed { display: flex; transform: translateX(-100%); }
+      .bar-row { grid-template-columns: 96px 1fr auto; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg class="brand-logo" viewBox="0 0 32 32" aria-label="SlipBox logo">
+          <rect x="3" y="10" width="26" height="18" rx="3" fill="#0c0c0c" stroke="#ffffff" stroke-width="2" />
+          <rect x="7" y="4" width="18" height="7" rx="1.5" fill="#ffffff" />
+          <rect x="10" y="6.2" width="12" height="2.2" rx="1" fill="#dc2626" />
+          <rect x="7" y="15" width="18" height="3" rx="1" fill="#86efac" />
+          <rect x="7" y="20" width="12" height="2.5" rx="1" fill="#7dd3fc" />
+        </svg>
+        <h1>SlipBox</h1>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="primary" id="newFolderBtn">+ Folder</button>
+        <button class="icon-btn" id="closeDrawerBtn">✕</button>
+      </div>
+    </div>
+
+    <div class="drawer-backup-box">
+      <div class="section-title" style="margin-bottom:0;"><span>Backup</span><span>.JSON / .MD / .SVG</span></div>
+      <button type="button" class="primary" id="drawerExportMasterJsonBtn">Export Master Copy (.json)</button>
+      <button type="button" id="drawerImportMasterJsonBtn">Import Master Copy (.json)</button>
+      <button type="button" id="drawerImportMdBtn">Import Cards (.md)</button>
+      <button type="button" id="drawerExportLogoSvgBtn">Export Logo Icon (.svg)</button>
+    </div>
+
+    <div class="drawer-search-box" role="search" aria-label="Drawer Search Browser">
+      <div class="section-title" style="margin-bottom:0;"><span>Search Browser</span><span id="drawerResultCount"></span></div>
+      <div class="drawer-search-row">
+        <input id="drawerSearchInput" type="search" placeholder="Search quotes, journal, tags..." />
+        <button type="button" id="drawerClearSearchBtn">Clear</button>
+      </div>
+      <div class="scope-pills">
+        <button type="button" class="scope-pill active" data-scope="quotes">Quotes</button>
+        <button type="button" class="scope-pill" data-scope="journal">Journal</button>
+        <button type="button" class="scope-pill" data-scope="tags">Tags</button>
+      </div>
+      <div class="drawer-results" id="drawerSearchResults"></div>
+    </div>
+
+    <div>
+      <div class="section-title"><button type="button" class="inline-tag" style="background:none;border:none;padding:0;color:var(--muted);" data-collapse="tagMenu">▾ Tags (#in quotes)</button></div>
+      <div class="collapse-body tag-list" id="tagMenu"></div>
+    </div>
+
+    <div>
+      <div class="section-title">
+        <button type="button" class="inline-tag" style="background:none;border:none;padding:0;color:var(--muted);" data-collapse="folderList">▾ Main Folders (001+)</button>
+        <button id="showAllFoldersBtn">All Folders</button>
+      </div>
+      <div class="collapse-body" id="folderList"></div>
+    </div>
+
+    <div>
+      <div class="section-title"><button type="button" class="inline-tag" style="background:none;border:none;padding:0;color:var(--muted);" data-collapse="treeMenu">▾ Parent &amp; Child Tree</button></div>
+      <div class="collapse-body" id="treeMenu"></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div class="nav-row">
+        <button type="button" id="toggleDrawerBtn">☰ Drawer</button>
+        <div class="view-switcher">
+          <button type="button" class="view-btn active-view" data-view="cards">Cards</button>
+          <button type="button" class="view-btn" data-view="habits">Habits</button>
+          <button type="button" class="view-btn" data-view="goals">Goals</button>
+          <button type="button" class="view-btn" data-view="journal">Journal</button>
+          <button type="button" class="view-btn" data-view="todo">To-Do</button>
+        </div>
+      </div>
+
+      <div class="search-row">
+        <input id="searchInput" type="search" placeholder="Search ID, title, quote, source, or #tag..." />
+        <div class="mode-pills" role="group" aria-label="Card layout mode">
+          <button type="button" class="mode-pill active" data-card-mode="all">All</button>
+          <button type="button" class="mode-pill" data-card-mode="parents">Parents</button>
+          <button type="button" class="mode-pill" data-card-mode="outline">Outline</button>
+        </div>
+        <button type="button" id="orphanFilterBtn">Orphans</button>
+        <button type="button" id="clearFiltersBtn">Reset</button>
+        <input type="file" id="mdFilePicker" accept=".md,.txt,text/markdown,text/plain" multiple style="display:none;" />
+        <button type="button" id="importMdBtn">Import MD</button>
+        <button type="button" id="exportMdBtn">Export MD</button>
+        <button type="button" class="primary icon-btn" id="quickAddCardBtn" title="Add parent card">+</button>
+        <button type="button" class="danger icon-btn" id="quickDeleteCardBtn" title="Delete card">-</button>
+      </div>
+
+      <div class="stamp-bar">
+        <span id="fileStamp"></span>
+        <span id="activeFilterLabel"></span>
+      </div>
+    </div>
+
+    <div id="viewContainer"></div>
+  </main>
+
+  <div class="backdrop" id="modalBackdrop">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="slip-top">
+        <span class="slip-date-left" id="modalBreadcrumbBadge"></span>
+        <div class="slip-num-right">
+          <button type="button" class="slip-num-btn" id="modalIdBadge">1</button>
+          <span class="role-badge parent" id="modalRoleBadge">Parent</span>
+          <button id="closeModalBtn">Close</button>
+        </div>
+      </div>
+
+      <div class="history-bar" id="modalHistoryBar"></div>
+
+      <label>Date &amp; Time<input id="editTimestamp" /></label>
+      <label>Folder (001 = Loose Entry Drawer)<select id="editFolder"></select></label>
+      <label>Card Number (e.g. 1, 1.a, 1.b, 2.b)<input id="editId" /></label>
+      <label>Card Title / Lead Line (optional)<input id="editTitle" placeholder="Short scan label (e.g. Maintenance Rule)" /></label>
+      <div id="modalParentQuoteBox"></div>
+      <label>Card Quote (#tag for drawer; [[ID]] to link)<textarea id="editQuote" rows="3"></textarea></label>
+
+      <div class="modal-box">
+        <div class="section-title" style="margin-bottom:0;">
+          <span>Reference Links</span>
+          <span id="editTagsPreview" style="color:var(--tag-green);text-transform:none;font-family:ui-monospace,monospace;"></span>
+        </div>
+        <div class="link-chip-row" id="editLinksList"></div>
+        <div class="inline-form">
+          <select id="connectSelect" style="flex:1;min-width:160px;"></select>
+          <input id="connectManualId" placeholder="Or card ID..." style="width:120px;" />
+          <button id="connectBtn">Add Link</button>
+        </div>
+      </div>
+
+      <div class="modal-box">
+        <div class="section-title" style="margin-bottom:0;">
+          <span>Referenced By (Backlinks)</span>
+          <button type="button" id="toggleBacklinkEditBtn" style="min-height:24px;padding:2px 8px;font-size:10px;">Edit</button>
+        </div>
+        <div class="link-chip-row" id="backlinksList"></div>
+      </div>
+
+      <label>Source / Citation (author, book, PDF, page)<input id="editSource" placeholder="e.g. Branden, Six Pillars, p. 42" /></label>
+
+      <div class="modal-box">
+        <div class="section-title" style="margin-bottom:0;"><span>Neighbor Map</span></div>
+        <div class="link-chip-row" id="neighborMapList"></div>
+      </div>
+
+      <div class="row-actions">
+        <button id="addChildBtn">+ Add Child</button>
+        <button class="primary" id="saveCardBtn">Save Card</button>
+        <button class="danger" id="deleteCardBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="backdrop" id="jsonModalBackdrop">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="slip-top">
+        <strong id="jsonModalTitle">Master Backup</strong>
+        <button id="closeJsonModalBtn">Close</button>
+      </div>
+      <input type="file" id="jsonFilePicker" accept=".json,application/json" style="display:none;" />
+      <textarea id="jsonExportArea" rows="12" placeholder="Pick a .json file below or paste Master JSON backup here..."></textarea>
+      <div class="row-actions">
+        <button type="button" id="pickJsonFileBtn" style="display:none;">Choose .JSON File</button>
+        <button class="primary" id="copyJsonBtn">Copy Text</button>
+        <button id="downloadDataUrlBtn">Save File</button>
+        <button class="done-btn" id="applyImportBtn" style="display:none;">Restore Master</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="3" y="10" width="26" height="18" rx="3" fill="#0c0c0c" stroke="#ffffff" stroke-width="2"/><rect x="7" y="4" width="18" height="7" rx="1.5" fill="#ffffff"/><rect x="10" y="6.2" width="12" height="2.2" rx="1" fill="#dc2626"/><rect x="7" y="15" width="18" height="3" rx="1" fill="#86efac"/><rect x="7" y="20" width="12" height="2.5" rx="1" fill="#7dd3fc"/></svg>`;
+    document.getElementById("faviconLink").href = `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}`;
+
+    const STORAGE_KEY = "slipbox_luhmann_suite_v23";
+    const FOLDER_PALETTE = ["#38bdf8", "#a78bfa", "#34d399", "#fb923c", "#f472b6", "#e5e5e5"];
+    const DOW_SHORT = ["S", "M", "T", "W", "T", "F", "S"];
+    const HABIT_MILESTONES = [10, 15, 20, 25, 30, 40, 60, 90, 120];
+    const GROOVE_DAYS = 120;
+
+    function vibrateCompletion(pattern = [110, 50, 160]) {
+      try { if (navigator.vibrate) navigator.vibrate(pattern); } catch {}
+    }
+    function cloneData(obj) { return JSON.parse(JSON.stringify(obj)); }
+    function escapeHtml(s) { return String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m])); }
+    function escapeRegExp(s) { return String(s ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+    function formatNow() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+    }
+    function dateStamp() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    function todayKey() { return dateStamp(); }
+    function formatDuration(totalSec) {
+      const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), rem = s % 60;
+      return h > 0 ? `${h}h ${m}m ${rem}s` : `${String(m).padStart(2, "0")}m ${String(rem).padStart(2, "0")}s`;
+    }
+    function formatClockMMSS(totalSec) {
+      const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const m = Math.floor(s / 60), rem = s % 60;
+      return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+    }
+    function getElapsedSec(item) {
+      const base = Number(item?.elapsedSec) || 0;
+      return item?.timerRunning && item?.timerStartedAt ? base + Math.max(0, Math.floor((Date.now() - item.timerStartedAt) / 1000)) : base;
+    }
+    function addTimeLog(item, sec) {
+      const added = Math.max(0, Math.floor(Number(sec) || 0));
+      if (!added) return;
+      const dk = todayKey();
+      const logs = Array.isArray(item.timeLogs) ? item.timeLogs : [];
+      const existing = logs.find(l => l.date === dk);
+      if (existing) existing.sec = (Number(existing.sec) || 0) + added;
+      else logs.push({ date: dk, sec: added });
+      item.timeLogs = logs;
+      item.elapsedSec = (Number(item.elapsedSec) || 0) + added;
+    }
+    function getDayTimeSec(item, dk = todayKey()) {
+      const logs = Array.isArray(item?.timeLogs) ? item.timeLogs : [];
+      const fromLogs = logs.filter(l => l.date === dk).reduce((a, b) => a + (Number(b.sec) || 0), 0);
+      const runningAdd = item?.timerRunning && item?.timerStartedAt && dk === todayKey()
+        ? Math.max(0, Math.floor((Date.now() - item.timerStartedAt) / 1000))
+        : 0;
+      return fromLogs + runningAdd;
+    }
+    function extractWikiRefs(quote) { return [...String(quote || "").matchAll(/\[\[([^\]]+)\]\]/g)].map(m => m[1].trim()).filter(Boolean); }
+    function extractInlineTags(quote) { return [...new Set([...String(quote || "").matchAll(/(?:^|[\s(])#([A-Za-z0-9_-]+)/g)].map(m => m[1].toLowerCase()))]; }
+    function getCardTags(card) { return [...new Set([...(card.tags || []), ...extractInlineTags(card.quote)])]; }
+    function getCardTitle(card) {
+      if (card.title && card.title.trim()) return card.title.trim();
+      const firstLine = String(card.quote || "").split(/\r?\n/)[0].trim();
+      return firstLine.length > 56 ? `${firstLine.slice(0, 53)}…` : firstLine;
+    }
+    function shiftDateKey(key, deltaDays) {
+      const [y, m, d] = String(key).split("-").map(Number);
+      if (!y || !m || !d) return "";
+      const dt = new Date(y, m - 1, d + deltaDays);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    }
+
+    function getScheduleWindowHit(dateSet, schedSet, windowDays) {
+      const keys = Array.from({ length: windowDays }, (_, i) => shiftDateKey(todayKey(), -i));
+      const scheduled = keys.filter(dk => {
+        const [y, m, d] = dk.split("-").map(Number);
+        return schedSet.has(new Date(y, m - 1, d).getDay());
+      });
+      const hit = scheduled.filter(dk => dateSet.has(dk)).length;
+      const pct = scheduled.length ? Math.round((hit / scheduled.length) * 100) : 0;
+      return { windowDays, hit, scheduledCount: scheduled.length, pct };
+    }
+
+    function computeHabitStats(habit) {
+      const logs = Array.isArray(habit.logs) ? habit.logs : [];
+      const uniqueDates = [...new Set(logs.map(l => l.date).filter(Boolean))].sort();
+      const dateSet = new Set(uniqueDates);
+      const sched = Array.isArray(habit.scheduleDays) ? habit.scheduleDays : [0,1,2,3,4,5,6];
+      const schedSet = new Set(sched);
+
+      let bestStreak = 0, run = 0, prev = null;
+      uniqueDates.forEach(dk => { run = (prev && shiftDateKey(prev, 1) === dk) ? run + 1 : 1; if (run > bestStreak) bestStreak = run; prev = dk; });
+      let currentStreak = 0, cursor = todayKey();
+      if (!dateSet.has(cursor) && dateSet.has(shiftDateKey(cursor, -1))) cursor = shiftDateKey(cursor, -1);
+      while (dateSet.has(cursor)) { currentStreak += 1; cursor = shiftDateKey(cursor, -1); }
+
+      const totalCount = Math.max(Number(habit.totalDone) || 0, uniqueDates.length, logs.length);
+      const isGrooved = totalCount >= GROOVE_DAYS;
+      const groovedExtraDays = Math.max(0, totalCount - GROOVE_DAYS);
+      const nextMilestone = HABIT_MILESTONES.find(m => totalCount < m) || GROOVE_DAYS;
+
+      const windowHits = {};
+      HABIT_MILESTONES.forEach(w => { windowHits[w] = getScheduleWindowHit(dateSet, schedSet, w); });
+      const w30 = windowHits[30];
+      const last30Logs = logs.filter(l => l.date && l.date >= shiftDateKey(todayKey(), -29)).length;
+
+      const monthCounts = {};
+      uniqueDates.forEach(dk => { const mk = dk.slice(0, 7); monthCounts[mk] = (monthCounts[mk] || 0) + 1; });
+
+      const totalTimeSec = getElapsedSec(habit);
+      const todayTimeSec = getDayTimeSec(habit, todayKey());
+
+      return {
+        totalCount,
+        logEntriesCount: logs.length,
+        activeDays: uniqueDates.length,
+        last30Logs,
+        currentStreak,
+        bestStreak,
+        adherencePct: w30.pct,
+        hitScheduledLast30: w30.hit,
+        scheduledLast30Count: w30.scheduledCount,
+        windowHits,
+        isGrooved,
+        groovedExtraDays,
+        nextMilestone,
+        lastLogDate: uniqueDates[uniqueDates.length - 1] || "None",
+        monthCounts,
+        totalTimeSec,
+        todayTimeSec
+      };
+    }
+
+    const defaultState = {
+      lastSavedAt: formatNow(),
+      folders: [
+        { id: "001", name: "Entry Drawer", color: "#38bdf8" },
+        { id: "002", name: "Craft & Studies", color: "#34d399" }
+      ],
+      cards: [
+        { id: "1", title: "Responsibility & Maintenance", folderId: "001", parentId: null, source: "", createdAt: "2026-12-29 05:00:00 AM", quote: "Whatever it is that you want, it will come with responsibility and maintenance of the responsibility. See [[1.a]] #maxims", tags: ["maxims"], links: ["1.a"] },
+        { id: "1.a", title: "Recurring Schedule", folderId: "001", parentId: "1", source: "", createdAt: "2026-12-29 05:05:00 AM", quote: "Maintenance turns an initial burst of energy into a recurring schedule—worth comparing with [[2]].", tags: [], links: ["2"] },
+        { id: "2", title: "Backward Page-Counting", folderId: "002", parentId: null, source: "", createdAt: "2026-12-29 06:10:00 AM", quote: "Backward page-counting keeps diploma modules moving without burnout. #studies", tags: ["studies"], links: [] }
+      ],
+      journalEntries: [
+        { id: "j1", title: "Pacing check", folderId: "", text: "Steady pacing on coursework, music, and art.", createdAt: formatNow() }
+      ],
+      todos: [{ id: "t1", title: "Mow the lawn", horizon: "short-term", done: false, completedAt: "", doneCount: 3, elapsedSec: 0, timerRunning: false, timerStartedAt: null, subtasks: [{ id: "st1", title: "Edge sidewalks", done: true }, { id: "st2", title: "Bag clippings", done: false }] }],
+      goals: [{ id: "g1", name: "Complete Diploma Program", horizon: "long-term", count: 12, target: 20, hit: false, subGoals: [{ id: "sg1", title: "Math module", count: 4, target: 5, elapsedSec: 1840, timerRunning: false, timerStartedAt: null, timeLogs: [{ date: todayKey(), sec: 1840 }] }, { id: "sg2", title: "History module", count: 8, target: 15, elapsedSec: 960, timerRunning: false, timerStartedAt: null, timeLogs: [{ date: todayKey(), sec: 960 }] }] }],
+      habits: [{ id: "h1", name: "Neighborhood Walk", totalDone: 14, targetMilestone: 120, hit: false, scheduleDays: [1, 3, 5], logs: [{ date: "2026-11-28" }, { date: "2026-12-24" }, { date: "2026-12-26" }, { date: "2026-12-28" }], elapsedSec: 2700, timerRunning: false, timerStartedAt: null, timeLogs: [{ date: todayKey(), sec: 2700 }] }]
+    };
+
+    function sanitizeState(data, fallbackFolders) {
+      const base = cloneData(defaultState);
+      const src = data && typeof data === "object" ? data : {};
+      const folderList = (Array.isArray(src.folders) ? src.folders : fallbackFolders).filter(f => f && f.id && f.id !== "NOTES");
+      const validIds = new Set(folderList.map(f => f.id));
+      const firstId = folderList[0]?.id || "001";
+
+      const rawJournal = Array.isArray(src.journalEntries) ? src.journalEntries : base.journalEntries;
+      const migratedJournal = rawJournal.map(j => {
+        const fid = j.folderId && validIds.has(j.folderId) ? j.folderId : "";
+        const title = (j.title ?? j.feeling ?? "").trim();
+        return { id: j.id || `j_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, title, folderId: fid, text: j.text || "", createdAt: j.createdAt || formatNow() };
+      });
+
+      return {
+        ...base,
+        ...src,
+        folders: folderList,
+        cards: (Array.isArray(src.cards) ? src.cards : base.cards).map(c => {
+          const copy = { title: "", source: "", links: [], ...c, folderId: validIds.has(c.folderId) ? c.folderId : firstId, tags: [...new Set([...(c.tags || []), ...extractInlineTags(c.quote)])] };
+          delete copy.folderLinks;
+          return copy;
+        }),
+        journalEntries: migratedJournal,
+        todos: (Array.isArray(src.todos) ? src.todos : base.todos).map(t => ({ subtasks: [], completedAt: "", elapsedSec: 0, timerRunning: false, timerStartedAt: null, ...t })),
+        goals: (Array.isArray(src.goals) ? src.goals : base.goals).map(g => ({
+          subGoals: (Array.isArray(g.subGoals) ? g.subGoals : []).map(sg => ({ elapsedSec: 0, timerRunning: false, timerStartedAt: null, timeLogs: [], ...sg })),
+          ...g
+        })),
+        habits: (Array.isArray(src.habits) ? src.habits : base.habits).map(h => ({ scheduleDays: [0,1,2,3,4,5,6], logs: [], elapsedSec: 0, timerRunning: false, timerStartedAt: null, timeLogs: [], ...h }))
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("slipbox_luhmann_suite_v24") || localStorage.getItem("slipbox_luhmann_suite_v22") || localStorage.getItem("slipbox_luhmann_suite_v21");
+        if (!raw) return cloneData(defaultState);
+        const parsed = JSON.parse(raw);
+        return sanitizeState(parsed.masterData ? parsed.masterData : parsed, defaultState.folders);
+      } catch { return cloneData(defaultState); }
+    }
+
+    let state = loadState();
+    let activeView = "cards", cardLayoutMode = "all", activeFolderId = null, journalFolderFilter = "ALL", activeTag = null, orphansOnly = false, activeCardId = null, lastFocusedCardId = null, returnCardId = null;
+    let savedScrollY = 0, expandedIds = new Set(["1"]), collapsedParentIds = new Set(), openCardHierarchyIds = new Set(), habitMonthOffset = 0, drawerSearchScope = "quotes";
+    let habitSubTab = "overview", newHabitDays = [1, 3, 5], editingJournalId = null, editingHabitId = null, editingGoalId = null;
+    let draftLinks = [], backlinkEditMode = false, visitHistory = [], exportMimeType = "application/json", exportFilename = `slipbox-master-copy-${dateStamp()}.json`;
+
+    function saveState() {
+      state.lastSavedAt = formatNow();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      const el = document.getElementById("fileStamp");
+      if (el) el.textContent = `Stamped: ${state.lastSavedAt}`;
+    }
+    function switchToView(viewName) {
+      activeView = viewName;
+      document.querySelectorAll(".view-btn").forEach(b => b.classList.toggle("active-view", b.dataset.view === viewName));
+      renderActiveView();
+    }
+    function closeDrawer() {
+      document.getElementById("sidebar").classList.remove("drawer-open");
+      document.getElementById("drawerBackdrop").classList.remove("open");
+    }
+    function selectFolderScope(folderId, highlightCardId = null) {
+      activeFolderId = folderId || null;
+      journalFolderFilter = folderId || "ALL";
+      activeTag = null;
+      switchToView("cards");
+      renderAll(highlightCardId);
+      closeDrawer();
+    }
+    function getParentContextCard(card) {
+      if (!card) return null;
+      if (card.parentId) { const p = state.cards.find(c => c.id === card.parentId); if (p) return p; }
+      if (card.id.includes(".")) { const prefix = card.id.split(".").slice(0, -1).join("."); const p = state.cards.find(c => c.id === prefix); if (p) return p; }
+      return null;
+    }
+    function getRootParentCard(card, byId = null) {
+      const map = byId || new Map(state.cards.map(c => [c.id, c]));
+      let cur = card;
+      const seen = new Set([card.id]);
+      while (cur && cur.parentId && map.has(cur.parentId) && !seen.has(cur.parentId)) {
+        seen.add(cur.parentId);
+        cur = map.get(cur.parentId);
+      }
+      return cur;
+    }
+    function getHierarchyCardsForCard(card) {
+      const root = getParentContextCard(card) || (card.parentId ? null : card);
+      if (!root) return [card];
+      const branch = state.cards.filter(c => c.id === root.id || c.parentId === root.id || c.id.startsWith(`${root.id}.`));
+      return branch.length ? branch : [card];
+    }
+    function renderParentQuoteHtml(card) {
+      const p = getParentContextCard(card);
+      return p ? `<div class="parent-quote-context" data-parent-jump="${escapeHtml(p.id)}"><div class="parent-quote-label">Parent Quote · #${escapeHtml(p.id)}</div><div class="parent-quote-text">“${escapeHtml(p.quote || "Untitled")}”</div></div>` : "";
+    }
+    function formatQuoteRich(quote) {
+      const escaped = escapeHtml(quote || "");
+      const withWiki = escaped.replace(/\[\[([^\]]+)\]\]/g, (_, id) => `<button type="button" class="wiki-pill" data-wiki="${escapeHtml(id.trim())}">[[${escapeHtml(id.trim())}]]</button>`);
+      return withWiki.replace(/(^|[\s(])#([A-Za-z0-9_-]+)/g, (_, lead, tag) => `${lead}<button type="button" class="inline-tag" data-inline-tag="${escapeHtml(tag.toLowerCase())}"><span class="tag-hash-ghost">#</span>${escapeHtml(tag)}</button>`);
+    }
+    function getBacklinks(cardId) { return state.cards.filter(c => c.id !== cardId && ((c.links || []).includes(cardId) || extractWikiRefs(c.quote).includes(cardId))).map(c => c.id); }
+    function removeBacklinkFromSource(sourceId, targetId) {
+      const src = state.cards.find(c => c.id === sourceId); if (!src) return;
+      src.links = (src.links || []).filter(id => id !== targetId);
+      const rx = new RegExp(`\\[\\[\\s*${escapeRegExp(targetId)}\\s*\\]\\]`, "g");
+      src.quote = String(src.quote || "").replace(rx, "").replace(/\s{2,}/g, " ").trim();
+      src.tags = extractInlineTags(src.quote);
+      saveState();
+    }
+    function isOrphanCard(card) {
+      const hasKids = state.cards.some(c => c.parentId === card.id);
+      const hasLinks = (card.links || []).length > 0 || extractWikiRefs(card.quote).length > 0;
+      const hasBack = getBacklinks(card.id).length > 0;
+      return !card.parentId && !hasKids && !hasLinks && !hasBack;
+    }
+    function getBreadcrumb(card) {
+      const chain = [card.id]; let cur = card; const guard = new Set([card.id]);
+      while (cur.parentId && !guard.has(cur.parentId)) { guard.add(cur.parentId); const p = state.cards.find(c => c.id === cur.parentId); if (!p) break; chain.unshift(p.id); cur = p; }
+      return `${card.folderId ? `${card.folderId} > ` : ""}${chain.map(id => `#${id}`).join(" > ")}`;
+    }
+    function nextFolderCode() { const nums = state.folders.map(f => parseInt(f.id, 10)).filter(n => !Number.isNaN(n)); return String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, "0"); }
+    function nextRootCardId(folderId, reservedIds = null) {
+      const nums = state.cards
+        .filter(c => c.folderId === folderId && !c.parentId)
+        .map(c => parseInt(c.id, 10))
+        .filter(n => !Number.isNaN(n));
+      let candidate = (nums.length ? Math.max(...nums) : 0) + 1;
+      while (reservedIds && reservedIds.has(String(candidate))) candidate += 1;
+      return String(candidate);
+    }
+    function nextChildId(parent) {
+      const kids = state.cards.filter(c => c.parentId === parent.id), alpha = "abcdefghijklmnopqrstuvwxyz";
+      const used = new Set(kids.map(c => c.id.slice(parent.id.length).replace(/^\./, "").split(".")[0]));
+      for (const ch of alpha) if (!used.has(ch)) return `${parent.id}.${ch}`;
+      return `${parent.id}.${kids.length + 1}`;
+    }
+    function createParentCard(folderId, initialQuote = "") {
+      const folder = state.folders.find(f => f.id === folderId) || state.folders[0]; if (!folder) return;
+      const id = nextRootCardId(folder.id);
+      state.cards.push({ id, title: "", folderId: folder.id, parentId: null, source: "", createdAt: formatNow(), quote: initialQuote, tags: extractInlineTags(initialQuote), links: [] });
+      lastFocusedCardId = id;
+      saveState(); renderAll(); openModal(id, id);
+    }
+    function createChildCard(parentId) {
+      const parent = state.cards.find(c => c.id === parentId); if (!parent) return;
+      const id = nextChildId(parent);
+      state.cards.push({ id, title: "", folderId: parent.folderId, parentId: parent.id, source: "", createdAt: formatNow(), quote: "", tags: [], links: [] });
+      lastFocusedCardId = id;
+      collapsedParentIds.delete(parent.id);
+      expandedIds.add(parent.id); saveState(); renderAll(); openModal(id, parent.id);
+    }
+    function deleteCardAndTags(cardId) {
+      state.cards = state.cards.filter(c => c.id !== cardId).map(c => ({ ...c, parentId: c.parentId === cardId ? null : c.parentId, links: (c.links || []).filter(l => l !== cardId) }));
+      collapsedParentIds.delete(cardId);
+      visitHistory = visitHistory.filter(id => id !== cardId);
+      if (lastFocusedCardId === cardId) lastFocusedCardId = null;
+      const rem = new Set(state.cards.flatMap(c => getCardTags(c)));
+      if (activeTag && !rem.has(activeTag)) activeTag = null;
+    }
+    function deleteFolder(folderId) {
+      const folder = state.folders.find(f => f.id === folderId); if (!folder) return;
+      const inFolder = state.cards.filter(c => c.folderId === folderId);
+      if (!confirm(`Delete folder ${folder.id} "${folder.name}" and ${inFolder.length} card(s)?`)) return;
+      const removedIds = new Set(inFolder.map(c => c.id));
+      state.folders = state.folders.filter(f => f.id !== folderId);
+      state.cards = state.cards.filter(c => c.folderId !== folderId).map(c => ({ ...c, parentId: removedIds.has(c.parentId) ? null : c.parentId, links: (c.links || []).filter(l => !removedIds.has(l)) }));
+      state.journalEntries = (state.journalEntries || []).map(j => j.folderId === folderId ? { ...j, folderId: "" } : j);
+      if (activeFolderId === folderId) activeFolderId = null;
+      if (journalFolderFilter === folderId) journalFolderFilter = "ALL";
+      saveState(); renderAll();
+    }
+    function focusCardInList(targetId) {
+      const el = document.querySelector(`[data-card-id="${CSS.escape(targetId)}"]`);
+      if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("flash-return"); setTimeout(() => el.classList.remove("flash-return"), 900); return true; }
+      return false;
+    }
+    function cycleChildCard(cardId, direction) {
+      const card = state.cards.find(c => c.id === cardId); if (!card) return;
+      const scoped = activeFolderId ? state.cards.filter(c => c.folderId === activeFolderId) : state.cards.filter(c => c.folderId === card.folderId);
+      const seq = scoped.length ? scoped : state.cards;
+      if (seq.length <= 1) return;
+      const idx = seq.findIndex(c => c.id === card.id);
+      const target = seq[(idx + direction + seq.length) % seq.length];
+      if (target) openModal(target.id, document.getElementById("modalBackdrop").classList.contains("open") ? (returnCardId || target.id) : card.id);
+    }
+
+    function parseFrontmatter(text) {
+      const m = text.match(/^---\s*\n([\s\S]*?)\n---\s*\n?/);
+      if (!m) return { meta: {}, body: text };
+      const meta = {};
+      m[1].split("\n").forEach(line => {
+        const idx = line.indexOf(":");
+        if (idx === -1) return;
+        const k = line.slice(0, idx).trim().toLowerCase();
+        const v = line.slice(idx + 1).trim().replace(/^["']|["']$/g, "");
+        if (k) meta[k] = v;
+      });
+      return { meta, body: text.slice(m[0].length) };
+    }
+
+    function parseMarkdownToCards(mdText, folderId, filename = "") {
+      const normalized = String(mdText || "").replace(/\r\n/g, "\n").trim();
+      if (!normalized) return [];
+      const { meta, body } = parseFrontmatter(normalized);
+      const stripped = body
+        .split("\n")
+        .filter(line => !/^#\s+SlipBox Export\s*$/i.test(line) && !/^-\s*Exported:\s*/i.test(line) && !/^##\s+\d+\s+[—-]\s+/.test(line))
+        .join("\n")
+        .trim();
+      if (!stripped) return [];
+      const hasHeadingsOrDividers = /(^|\n)###?\s+|(^|\n)---\s*(\n|$)/.test(stripped);
+      const chunks = hasHeadingsOrDividers
+        ? stripped.split(/\n(?=###\s+|---\s*\n)/g).map(s => s.replace(/^---\s*\n?|\n?---\s*$/g, "").trim()).filter(Boolean)
+        : [stripped];
+      const existingIds = new Set(state.cards.map(c => c.id));
+      const batchIds = new Set();
+      const baseTitle = (meta.title || filename.replace(/\.[^.]+$/, "")).trim();
+      const parsed = chunks.map((chunk, i) => {
+        const lines = chunk.split("\n");
+        let rawId = i === 0 ? (meta.id || meta.card_id || "") : "";
+        let title = "", source = i === 0 ? (meta.source || "") : "", parentHint = i === 0 ? (meta.parent || meta.parent_id || "") : "";
+        const bodyLines = [];
+        const headMatch = lines[0]?.match(/^(#{1,3})\s+(?:\[([^\]]+)\]\s*)?(.*)$/);
+        if (headMatch) {
+          if (headMatch[2]) rawId = headMatch[2].trim();
+          title = (headMatch[3] || "").trim();
+          lines.slice(1).forEach(l => bodyLines.push(l));
+        } else {
+          if (chunks.length === 1) title = baseTitle;
+          lines.forEach(l => bodyLines.push(l));
+        }
+        const cleanBody = bodyLines.filter(line => {
+          const sm = line.match(/^\s*(?:-\s*)?Source:\s*(.+)$/i);
+          if (sm) { source = sm[1].trim(); return false; }
+          const pm = line.match(/^\s*(?:-\s*)?Parent:\s*(.+)$/i);
+          if (pm) { parentHint = pm[1].trim(); return false; }
+          return true;
+        });
+        const quote = cleanBody.join("\n").trim();
+        const metaTags = i === 0 && meta.tags ? meta.tags.replace(/[\[\]]/g, "").split(/[,\s]+/).map(t => t.replace(/^#/, "").toLowerCase()).filter(Boolean) : [];
+        return { rawId, title, source, parentHint, quote, metaTags };
+      });
+      const idMap = new Map();
+      parsed.forEach(item => {
+        if (item.rawId && !existingIds.has(item.rawId) && !batchIds.has(item.rawId)) { idMap.set(item.rawId, item.rawId); batchIds.add(item.rawId); }
+      });
+      return parsed.map(item => {
+        let id = idMap.get(item.rawId) || "";
+        if (!id) {
+          const reserved = new Set([...existingIds, ...batchIds]);
+          id = nextRootCardId(folderId, reserved);
+          batchIds.add(id);
+          if (item.rawId) idMap.set(item.rawId, id);
+        }
+        let parentId = null;
+        if (item.parentHint) parentId = idMap.get(item.parentHint) || (existingIds.has(item.parentHint) ? item.parentHint : null);
+        else if (item.rawId && item.rawId.includes(".")) {
+          const prefix = item.rawId.split(".").slice(0, -1).join(".");
+          parentId = idMap.get(prefix) || (existingIds.has(prefix) ? prefix : null);
+        }
+        if (parentId === id) parentId = null;
+        return { id, title: item.title, folderId, parentId, source: item.source, createdAt: formatNow(), quote: item.quote, tags: [...new Set([...item.metaTags, ...extractInlineTags(item.quote)])], links: extractWikiRefs(item.quote) };
+      });
+    }
+
+    function getFilteredCards() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase().replace(/^#/, "");
+      return state.cards.filter(c => {
+        const folderOk = !activeFolderId || c.folderId === activeFolderId;
+        const tags = getCardTags(c);
+        const tagOk = !activeTag || tags.includes(activeTag);
+        const orphanOk = !orphansOnly || isOrphanCard(c);
+        const modeOk = cardLayoutMode !== "parents" || !c.parentId;
+        const searchOk = !q || c.id.toLowerCase().includes(q) || (c.title || "").toLowerCase().includes(q) || (c.quote || "").toLowerCase().includes(q) || (c.source || "").toLowerCase().includes(q) || tags.some(t => t.includes(q));
+        return folderOk && tagOk && orphanOk && modeOk && searchOk;
+      });
+    }
+    function orderCardsForOutline(cards) {
+      const byId = new Map(cards.map(c => [c.id, c]));
+      const roots = cards.filter(c => !c.parentId || !byId.has(c.parentId));
+      const out = [], seen = new Set();
+      function walk(node, depth) {
+        if (!node || seen.has(node.id)) return;
+        seen.add(node.id);
+        out.push({ card: node, depth });
+        if (collapsedParentIds.has(node.id)) return;
+        cards.filter(c => c.parentId === node.id).forEach(k => walk(k, depth + 1));
+      }
+      roots.forEach(r => walk(r, 0));
+      cards.forEach(c => { if (!seen.has(c.id)) out.push({ card: c, depth: 0 }); });
+      return out;
+    }
+
+    function renderDrawerSearchBrowser() {
+      const cleanQ = document.getElementById("drawerSearchInput").value.trim().toLowerCase().replace(/^#/, "");
+      const resultsEl = document.getElementById("drawerSearchResults"), countEl = document.getElementById("drawerResultCount"), results = [];
+      if (drawerSearchScope === "quotes") {
+        state.cards.filter(c => !cleanQ ? (!activeFolderId || c.folderId === activeFolderId) : (c.id.toLowerCase().includes(cleanQ) || (c.title || "").toLowerCase().includes(cleanQ) || (c.quote || "").toLowerCase().includes(cleanQ) || (c.source || "").toLowerCase().includes(cleanQ) || getCardTags(c).some(t => t.includes(cleanQ)))).forEach(c => {
+          const f = state.folders.find(x => x.id === c.folderId);
+          results.push({ badge: `QUOTE #${c.id}`, badgeClass: "kind-quote", meta: f ? `${f.id} · ${f.name}` : "", snippet: getCardTitle(c) || c.quote || "Untitled", onSelect: () => { selectFolderScope(c.folderId || null, c.id); focusCardInList(c.id); } });
+        });
+      } else if (drawerSearchScope === "tags") {
+        const counts = new Map(); state.cards.forEach(c => getCardTags(c).forEach(t => counts.set(t, (counts.get(t) || 0) + 1)));
+        [...counts.entries()].filter(([t]) => !cleanQ || t.includes(cleanQ)).sort((a, b) => a[0].localeCompare(b[0])).forEach(([tag, cnt]) => {
+          results.push({ badge: "TAG", badgeClass: "kind-tag", meta: `${cnt} card(s)`, snippet: `#${tag}`, onSelect: () => { activeTag = tag; switchToView("cards"); renderAll(); closeDrawer(); } });
+        });
+      } else {
+        (state.journalEntries || []).filter(j => !cleanQ || (j.text || "").toLowerCase().includes(cleanQ) || (j.title || "").toLowerCase().includes(cleanQ)).forEach(j => {
+          const f = state.folders.find(x => x.id === j.folderId);
+          results.push({ badge: "JOURNAL", badgeClass: "kind-journal", meta: j.title || (f ? `${f.id} · ${f.name}` : ""), snippet: j.text || "", onSelect: () => { journalFolderFilter = j.folderId || "ALL"; switchToView("journal"); renderAll(); closeDrawer(); } });
+        });
+      }
+      countEl.textContent = `${results.length} found`;
+      resultsEl.innerHTML = results.length ? "" : `<div class="slip-date-left">No matching items.</div>`;
+      results.slice(0, 40).forEach(item => {
+        const btn = document.createElement("button"); btn.type = "button"; btn.className = "drawer-result-item";
+        btn.innerHTML = `<div class="result-meta"><span class="result-kind ${item.badgeClass}">${escapeHtml(item.badge)}</span><span class="slip-date-left">${escapeHtml(item.meta)}</span></div><div class="result-snippet">${escapeHtml(item.snippet)}</div>`;
+        btn.onclick = item.onSelect; resultsEl.appendChild(btn);
+      });
+    }
+
+    function renderFolders() {
+      const el = document.getElementById("folderList"); el.innerHTML = "";
+      state.folders.forEach((folder, idx) => {
+        const color = folder.color || FOLDER_PALETTE[idx % FOLDER_PALETTE.length];
+        const cardCount = state.cards.filter(c => c.folderId === folder.id).length;
+        const journalCount = (state.journalEntries || []).filter(j => j.folderId === folder.id).length;
+        const wrap = document.createElement("div");
+        wrap.className = `folder-item ${activeFolderId === folder.id ? "active" : ""}`;
+        wrap.style.borderLeftColor = color;
+        wrap.innerHTML = `
+          <div class="folder-head"><span class="folder-code" style="background:${color};">${escapeHtml(folder.id)}</span><span class="folder-name">${escapeHtml(folder.name)}</span><span style="font-size:10px;color:var(--muted);">${cardCount}c · ${journalCount}j</span><button type="button" class="icon-btn more-btn">•••</button></div>
+          <div class="folder-menu"><button type="button" class="rename-folder-btn">Rename</button><button type="button" class="danger delete-folder-btn">Delete</button></div>
+          <div class="folder-actions"><button type="button" class="add-parent-btn">+ Parent</button><input type="color" class="folder-color-picker" value="${color}" /></div>
+        `;
+        wrap.querySelector(".folder-head").onclick = e => { if (!e.target.closest(".more-btn")) selectFolderScope(activeFolderId === folder.id ? null : folder.id); };
+        const menu = wrap.querySelector(".folder-menu");
+        wrap.querySelector(".more-btn").onclick = e => { e.stopPropagation(); document.querySelectorAll(".folder-menu.open").forEach(m => { if (m !== menu) m.classList.remove("open"); }); menu.classList.toggle("open"); };
+        wrap.querySelector(".add-parent-btn").onclick = e => { e.stopPropagation(); closeDrawer(); createParentCard(folder.id); };
+        wrap.querySelector(".rename-folder-btn").onclick = e => { e.stopPropagation(); const name = prompt("Folder name:", folder.name); if (name?.trim()) { folder.name = name.trim(); saveState(); renderAll(); } };
+        wrap.querySelector(".delete-folder-btn").onclick = e => { e.stopPropagation(); deleteFolder(folder.id); };
+        wrap.querySelector(".folder-color-picker").oninput = e => { e.stopPropagation(); folder.color = e.target.value; saveState(); renderAll(); };
+        el.appendChild(wrap);
+      });
+    }
+
+    function renderTags() {
+      const menu = document.getElementById("tagMenu"), counts = new Map();
+      state.cards.forEach(c => getCardTags(c).forEach(t => counts.set(t, (counts.get(t) || 0) + 1)));
+      menu.innerHTML = counts.size ? "" : `<span class="slip-date-left">Type #word inside a quote.</span>`;
+      [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([tag, count]) => {
+        const btn = document.createElement("button"); btn.className = `tag-btn ${activeTag === tag ? "active" : ""}`;
+        btn.innerHTML = `<span class="tag-hash-ghost">#</span>${escapeHtml(tag)} <span style="opacity:0.65;">(${count})</span>`;
+        btn.onclick = () => { activeTag = activeTag === tag ? null : tag; renderAll(); closeDrawer(); };
+        menu.appendChild(btn);
+      });
+    }
+
+    function renderTreeNode(card, container) {
+      const kids = state.cards.filter(c => c.parentId === card.id);
+      const wrap = document.createElement("div"), row = document.createElement("div"); row.className = "tree-row";
+      const caret = document.createElement("span"); caret.className = "caret"; caret.textContent = kids.length ? (expandedIds.has(card.id) ? "▾" : "▸") : "•";
+      caret.onclick = e => { e.stopPropagation(); if (!kids.length) return; expandedIds.has(card.id) ? expandedIds.delete(card.id) : expandedIds.add(card.id); renderTree(); };
+      const label = document.createElement("span"); label.innerHTML = `<span class="tree-id">${escapeHtml(card.id)}</span> [${card.parentId ? "Child" : "Parent"}] ${escapeHtml(getCardTitle(card) || "Untitled")}`;
+      row.onclick = () => { closeDrawer(); openModal(card.id, card.id); }; row.append(caret, label); wrap.appendChild(row);
+      if (kids.length) { const box = document.createElement("div"); box.className = `tree-children ${expandedIds.has(card.id) ? "open" : ""}`; kids.forEach(k => renderTreeNode(k, box)); wrap.appendChild(box); }
+      container.appendChild(wrap);
+    }
+    function renderTree() {
+      const tree = document.getElementById("treeMenu"); tree.innerHTML = "";
+      const scoped = activeFolderId ? state.cards.filter(c => c.folderId === activeFolderId) : state.cards;
+      scoped.filter(c => !c.parentId || !state.cards.some(p => p.id === c.parentId)).forEach(r => renderTreeNode(r, tree));
+    }
+
+    function renderCardsView(container, filtered, highlightId) {
+      if (activeFolderId) {
+        const folder = state.folders.find(f => f.id === activeFolderId);
+        if (folder) {
+          const folderCards = state.cards.filter(c => c.folderId === folder.id);
+          const rootCards = folderCards.filter(c => !c.parentId);
+          const folderEntries = (state.journalEntries || []).filter(j => j.folderId === folder.id);
+          const banner = document.createElement("div"); banner.className = "folder-scope-banner"; banner.style.borderLeftColor = folder.color || "#fff";
+          banner.innerHTML = `<span><strong>${escapeHtml(folder.id)} · ${escapeHtml(folder.name)}</strong> · ${folderCards.length} card(s) · ${rootCards.length} root(s) · ${folderEntries.length} journal</span><div style="display:flex;gap:6px;"><button type="button" class="primary" id="bAdd">+ Card</button><button type="button" id="bJournal">+ Journal</button><button type="button" id="bAll">Show All</button></div>`;
+          banner.querySelector("#bAdd").onclick = () => createParentCard(folder.id);
+          banner.querySelector("#bJournal").onclick = () => { journalFolderFilter = folder.id; switchToView("journal"); setTimeout(() => document.getElementById("journalText")?.focus(), 0); };
+          banner.querySelector("#bAll").onclick = () => selectFolderScope(null);
+          container.appendChild(banner);
+        }
+      }
+
+      const isOutline = cardLayoutMode === "outline";
+      const allById = new Map(state.cards.map(c => [c.id, c]));
+      const filteredSet = new Set(filtered.map(c => c.id));
+      const hiddenByFoldCards = cardLayoutMode === "parents"
+        ? []
+        : state.cards.filter(c => {
+            if (!filteredSet.has(c.id) || !c.parentId) return false;
+            let cur = c.parentId;
+            const seen = new Set([c.id]);
+            while (cur && !seen.has(cur)) {
+              seen.add(cur);
+              if (collapsedParentIds.has(cur)) return true;
+              cur = allById.get(cur)?.parentId || null;
+            }
+            return false;
+          });
+      const visibleCards = cardLayoutMode === "parents"
+        ? filtered
+        : filtered.filter(c => !hiddenByFoldCards.some(h => h.id === c.id));
+
+      const list = document.createElement("div"); list.className = isOutline ? "outline-list" : "grid";
+      const items = isOutline ? orderCardsForOutline(visibleCards) : visibleCards.map(card => ({ card, depth: 0 }));
+
+      items.forEach(({ card, depth }) => {
+        const isParent = !card.parentId, kids = state.cards.filter(c => c.parentId === card.id);
+        const hasKids = kids.length > 0;
+        const isBranchOpen = hasKids && !collapsedParentIds.has(card.id);
+        const rootParent = getRootParentCard(card, allById);
+        const branchCards = getHierarchyCardsForCard(card);
+        const hierarchyOpen = openCardHierarchyIds.has(card.id);
+        const folder = state.folders.find(f => f.id === card.folderId), color = folder?.color || "#fff";
+        const title = getCardTitle(card);
+        const el = document.createElement("article"); el.dataset.cardId = card.id;
+        el.className = `slip ${isParent ? "is-parent" : ""} ${isOutline && depth > 0 ? "is-child-outline" : ""} ${highlightId === card.id ? "flash-return" : ""}`;
+        el.style.borderLeft = `3px solid ${color}`;
+        if (isOutline && depth > 0) el.style.marginLeft = `${Math.min(48, depth * 16)}px`;
+        el.innerHTML = `
+          <div class="slip-head-row">
+            ${hasKids
+              ? `<button type="button" class="branch-fold-btn ${isBranchOpen ? "open" : ""}" title="${isBranchOpen ? "Collapse parent branch" : "Expand parent branch"}" aria-expanded="${isBranchOpen}">&gt;</button>`
+              : `<span class="branch-fold-spacer" aria-hidden="true"></span>`}
+            <div class="slip-head-main">
+              <div class="breadcrumb">${escapeHtml(getBreadcrumb(card))}${!isParent && rootParent ? ` · under #${escapeHtml(rootParent.id)}` : ""}</div>
+              <div class="slip-top">
+                <span class="slip-date-left">${escapeHtml(card.createdAt || "")}</span>
+                <div class="slip-num-right">
+                  <span class="role-badge ${isParent ? "parent" : "child"}">${isParent ? "Parent" : "Child"}</span>
+                  <button type="button" class="slip-num-btn open-card-num">#${escapeHtml(card.id)}</button>
+                  <button type="button" class="slip-folder-btn toggle-card-folder" style="background:${color};">${hierarchyOpen ? "▾" : "▸"} ${escapeHtml(card.folderId || "001")} (${branchCards.length})</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          ${title ? `<div class="slip-title">${escapeHtml(title)}</div>` : ""}
+          ${hierarchyOpen ? `
+            <div class="card-hierarchy-drawer">
+              <div class="slip-date-left">Branch cards (tap number to open):</div>
+              <div class="card-hierarchy-list">
+                ${branchCards.map(bc => `<button type="button" class="card-ref-chip ${bc.id === card.id ? "current" : ""}" data-jump-card="${escapeHtml(bc.id)}">#${escapeHtml(bc.id)} · ${escapeHtml((getCardTitle(bc) || bc.quote || "Untitled").slice(0, 22))}</button>`).join("")}
+              </div>
+            </div>
+          ` : ""}
+          ${renderParentQuoteHtml(card)}
+          <div class="slip-quote">${formatQuoteRich(card.quote)}</div>
+          ${card.source ? `<div class="slip-source">Source: ${escapeHtml(card.source)}</div>` : ""}
+          <div class="slip-footer"><button type="button" class="child-pill">${kids.length} child${!isBranchOpen && hasKids ? " · closed" : ""}</button><button type="button" class="add-child-btn">+ Child</button><button type="button" class="card-del-btn del-card-btn" title="Delete card">-</button><button type="button" class="icon-btn prev-btn">‹</button><button type="button" class="icon-btn next-btn">›</button></div>
+        `;
+        el.onclick = e => { lastFocusedCardId = card.id; if (!e.target.closest("button") && !e.target.closest("[data-parent-jump]")) openModal(card.id, card.id); };
+        el.querySelector(".branch-fold-btn")?.addEventListener("click", e => {
+          e.stopPropagation();
+          if (collapsedParentIds.has(card.id)) collapsedParentIds.delete(card.id);
+          else collapsedParentIds.add(card.id);
+          renderActiveView(card.id);
+        });
+        el.querySelector(".open-card-num").onclick = e => { e.stopPropagation(); openModal(card.id, card.id); };
+        el.querySelector(".toggle-card-folder").onclick = e => { e.stopPropagation(); if (openCardHierarchyIds.has(card.id)) openCardHierarchyIds.delete(card.id); else openCardHierarchyIds.add(card.id); renderActiveView(highlightId); };
+        el.querySelectorAll("[data-jump-card]").forEach(b => b.onclick = e => { e.stopPropagation(); openModal(b.dataset.jumpCard, card.id); });
+        el.querySelectorAll("[data-inline-tag]").forEach(b => b.onclick = e => { e.stopPropagation(); activeTag = b.dataset.inlineTag; renderAll(); });
+        el.querySelectorAll("[data-wiki]").forEach(b => b.onclick = e => { e.stopPropagation(); openModal(b.dataset.wiki, card.id); });
+        el.querySelector("[data-parent-jump]")?.addEventListener("click", e => { e.stopPropagation(); const pid = e.currentTarget.dataset.parentJump; if (!focusCardInList(pid)) openModal(pid, card.id); });
+        el.querySelector(".child-pill").onclick = e => {
+          e.stopPropagation();
+          if (hasKids) {
+            if (collapsedParentIds.has(card.id)) collapsedParentIds.delete(card.id);
+            else collapsedParentIds.add(card.id);
+            renderActiveView(card.id);
+          } else {
+            openModal(card.id, card.id);
+          }
+        };
+        el.querySelector(".add-child-btn").onclick = e => { e.stopPropagation(); createChildCard(card.id); };
+        el.querySelector(".del-card-btn").onclick = e => { e.stopPropagation(); if (!confirm(`Delete card #${card.id}?`)) return; deleteCardAndTags(card.id); saveState(); renderAll(); };
+        el.querySelector(".prev-btn").onclick = e => { e.stopPropagation(); cycleChildCard(card.id, -1); };
+        el.querySelector(".next-btn").onclick = e => { e.stopPropagation(); cycleChildCard(card.id, 1); };
+        list.appendChild(el);
+      });
+      container.appendChild(list);
+    }
+
+    function folderSelectOptionsHtml(selectedId) {
+      const noneOpt = `<option value="" ${!selectedId ? "selected" : ""}>No Folder (Unlinked)</option>`;
+      const listOpts = state.folders.map(f => `<option value="${escapeHtml(f.id)}" ${f.id === selectedId ? "selected" : ""}>${escapeHtml(f.id)} — ${escapeHtml(f.name)}</option>`).join("");
+      return noneOpt + listOpts;
+    }
+
+    function renderJournalView(container) {
+      const panel = document.createElement("div"); panel.className = "panel";
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const allEntries = state.journalEntries || [];
+      const shownEntries = allEntries.filter(j => {
+        const folderOk = journalFolderFilter === "ALL" || (journalFolderFilter === "UNLINKED" && !j.folderId) || j.folderId === journalFolderFilter;
+        const searchOk = !q || (j.text || "").toLowerCase().includes(q) || (j.title || "").toLowerCase().includes(q) || (j.folderId || "").toLowerCase().includes(q);
+        return folderOk && searchOk;
+      });
+      const defaultFolder = (journalFolderFilter !== "ALL" && journalFolderFilter !== "UNLINKED") ? journalFolderFilter : (activeFolderId || "");
+      const filterOpts =
+        `<option value="ALL" ${journalFolderFilter === "ALL" ? "selected" : ""}>All Entries (${allEntries.length})</option>` +
+        `<option value="UNLINKED" ${journalFolderFilter === "UNLINKED" ? "selected" : ""}>Unlinked (${allEntries.filter(j => !j.folderId).length})</option>` +
+        state.folders.map(f => `<option value="${escapeHtml(f.id)}" ${f.id === journalFolderFilter ? "selected" : ""}>${escapeHtml(f.id)} — ${escapeHtml(f.name)} (${allEntries.filter(j => j.folderId === f.id).length})</option>`).join("");
+
+      panel.innerHTML = `
+        <div class="folder-scope-banner" style="border-left-color:var(--link-blue);">
+          <span><strong>Journal (Catch-All)</strong> · ${shownEntries.length} shown</span>
+          <select id="journalFolderFilterSelect">${filterOpts}</select>
+        </div>
+        <form class="entry-card" id="journalForm">
+          <div class="inline-form">
+            <input id="journalTitle" placeholder="Title (optional)..." style="flex:1;min-width:180px;" />
+            <select id="journalFolder">${folderSelectOptionsHtml(defaultFolder)}</select>
+          </div>
+          <textarea id="journalText" rows="3" placeholder="Write anything — quick note, log, or reflection..." required></textarea>
+          <div class="row-actions"><button class="primary" type="submit">+ Add Entry</button></div>
+        </form>
+      `;
+      panel.querySelector("#journalFolderFilterSelect").onchange = e => { journalFolderFilter = e.target.value; renderActiveView(); };
+      shownEntries.forEach(j => {
+        const f = j.folderId ? state.folders.find(x => x.id === j.folderId) : null;
+        const color = f?.color || "#38bdf8";
+        const card = document.createElement("div"); card.className = "entry-card";
+        if (editingJournalId === j.id) {
+          card.innerHTML = `<div class="edit-box"><div class="inline-form"><input class="ej-title" value="${escapeHtml(j.title || "")}" style="flex:1;min-width:160px;" /><select class="ej-folder">${folderSelectOptionsHtml(j.folderId || "")}</select></div><textarea class="ej-text" rows="3">${escapeHtml(j.text)}</textarea><div class="row-actions"><button type="button" class="primary save-j">Save</button><button type="button" class="cancel-j">Cancel</button></div></div>`;
+          card.querySelector(".save-j").onclick = () => { j.title = card.querySelector(".ej-title").value.trim(); j.folderId = card.querySelector(".ej-folder").value; j.text = card.querySelector(".ej-text").value.trim() || j.text; editingJournalId = null; saveState(); renderAll(); };
+          card.querySelector(".cancel-j").onclick = () => { editingJournalId = null; renderActiveView(); };
+        } else {
+          const folderBadge = f ? `<button type="button" class="slip-folder-btn" style="background:${color};">${escapeHtml(f.id)} · ${escapeHtml(f.name)}</button>` : `<span class="slip-date-left">Unlinked</span>`;
+          card.innerHTML = `<div class="slip-top"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${j.title ? `<span class="title-pill">${escapeHtml(j.title)}</span>` : ""}${folderBadge}<span class="slip-date-left">${escapeHtml(j.createdAt || "")}</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="to-card">→ Card</button><button type="button" class="edit-j">Edit</button><button type="button" class="danger del-j">Delete</button></div></div><div class="slip-quote">${escapeHtml(j.text)}</div>`;
+          card.querySelector(".slip-folder-btn")?.addEventListener("click", () => selectFolderScope(f.id));
+          card.querySelector(".to-card").onclick = () => createParentCard(j.folderId || state.folders[0]?.id || "001", j.title ? `${j.title}: ${j.text}` : j.text);
+          card.querySelector(".edit-j").onclick = () => { editingJournalId = j.id; renderActiveView(); };
+          card.querySelector(".del-j").onclick = () => { state.journalEntries = state.journalEntries.filter(x => x.id !== j.id); saveState(); renderAll(); };
+        }
+        panel.appendChild(card);
+      });
+      panel.querySelector("#journalForm").onsubmit = e => {
+        e.preventDefault();
+        state.journalEntries.unshift({ id: `j_${Date.now()}`, title: document.getElementById("journalTitle").value.trim(), folderId: document.getElementById("journalFolder").value, text: document.getElementById("journalText").value.trim(), createdAt: formatNow() });
+        saveState(); renderAll();
+      };
+      container.appendChild(panel);
+    }
+
+    function renderTodoView(container) {
+      const panel = document.createElement("div"); panel.className = "panel";
+      const maxDone = Math.max(1, ...state.todos.map(t => t.doneCount || 0));
+      panel.innerHTML = `
+        <form class="inline-form" id="todoForm"><input id="todoTitle" placeholder="To-do task..." style="flex:1;min-width:160px;" required /><select id="todoHorizon"><option value="short-term">Short-Term</option><option value="long-term">Long-Term</option></select><button class="primary" type="submit">+ Add Task</button></form>
+        <div class="bar-chart"><strong>Task Completions &amp; Stopwatch Totals</strong>${state.todos.map(t => { const cnt = t.doneCount || 0, pct = Math.round((cnt / maxDone) * 100); return `<div class="bar-row"><span>${escapeHtml(t.title)}</span><div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div><span class="bar-num">${cnt}x · ${formatDuration(getElapsedSec(t))}</span></div>`; }).join("")}</div>
+      `;
+      state.todos.forEach(t => {
+        const subs = t.subtasks || [], elapsed = getElapsedSec(t);
+        const card = document.createElement("div"); card.className = "entry-card";
+        card.innerHTML = `
+          <div class="slip-top"><span class="${t.done ? "done-text" : ""}"><strong>${escapeHtml(t.title)}</strong> (${t.doneCount || 0}x)</span><div style="display:flex;gap:6px;">${t.done && subs.length ? `<button type="button" class="toggle-subs-btn">Subtasks</button>` : ""}<button type="button" class="${t.done ? "done-btn" : ""} toggle-done">${t.done ? "Completed" : "Mark Done"}</button><button type="button" class="danger del-t">Delete</button></div></div>
+          <div class="stopwatch-bar"><span class="stopwatch-readout" data-stopwatch-readout="${escapeHtml(t.id)}">⏱ ${escapeHtml(formatDuration(elapsed))}</span><button type="button" class="sw-start ${t.timerRunning ? "primary" : ""}">${t.timerRunning ? "Running..." : "Start"}</button><button type="button" class="sw-stop">Stop</button><button type="button" class="sw-reset">Reset</button></div>
+          <div class="subtask-list" style="${t.done && subs.length ? "display:none;" : "display:flex;"}">
+            ${subs.map(s => `<div class="subtask-row" data-sid="${escapeHtml(s.id)}"><div class="subgoal-top"><span class="${s.done ? "done-text" : ""}">${escapeHtml(s.title)}</span><button type="button" class="sub-toggle">${s.done ? "Undo" : "Done"}</button></div></div>`).join("")}
+            <div class="inline-form"><input class="sub-input" placeholder="Add subtask..." style="flex:1;min-width:140px;" /><button type="button" class="sub-add">+ Subtask</button></div>
+          </div>
+        `;
+        const subListEl = card.querySelector(".subtask-list");
+        card.querySelector(".toggle-subs-btn")?.addEventListener("click", e => { const h = subListEl.style.display === "none"; subListEl.style.display = h ? "flex" : "none"; e.target.textContent = h ? "Hide" : "Subtasks"; });
+        card.querySelector(".sw-start").onclick = () => { if (!t.timerRunning) { t.timerRunning = true; t.timerStartedAt = Date.now(); saveState(); renderActiveView(); } };
+        card.querySelector(".sw-stop").onclick = () => { if (t.timerRunning) { t.elapsedSec = getElapsedSec(t); t.timerRunning = false; t.timerStartedAt = null; saveState(); renderActiveView(); } };
+        card.querySelector(".sw-reset").onclick = () => { t.elapsedSec = 0; t.timerRunning = false; t.timerStartedAt = null; saveState(); renderActiveView(); };
+        card.querySelector(".toggle-done").onclick = () => { t.done = !t.done; if (t.done) { t.doneCount = (t.doneCount || 0) + 1; t.completedAt = formatNow(); vibrateCompletion(); } saveState(); renderActiveView(); };
+        card.querySelector(".del-t").onclick = () => { state.todos = state.todos.filter(x => x.id !== t.id); saveState(); renderActiveView(); };
+        card.querySelector(".sub-add").onclick = () => { const inp = card.querySelector(".sub-input"); if (inp.value.trim()) { t.subtasks = [...subs, { id: `st_${Date.now()}`, title: inp.value.trim(), done: false }]; saveState(); renderActiveView(); } };
+        card.querySelectorAll(".subtask-row").forEach(row => { const sub = subs.find(x => x.id === row.dataset.sid); row.querySelector(".sub-toggle").onclick = () => { if (sub) { sub.done = !sub.done; saveState(); renderActiveView(); } }; });
+        panel.appendChild(card);
+      });
+      panel.querySelector("#todoForm").onsubmit = e => { e.preventDefault(); state.todos.push({ id: `t_${Date.now()}`, title: document.getElementById("todoTitle").value.trim(), horizon: document.getElementById("todoHorizon").value, done: false, completedAt: "", doneCount: 0, elapsedSec: 0, timerRunning: false, timerStartedAt: null, subtasks: [] }); saveState(); renderActiveView(); };
+      container.appendChild(panel);
+    }
+
+    function buildGoalLineGraphSvg(steps) {
+      const w = 520, h = 150, padL = 36, padR = 20, padT = 20, padB = 28;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const data = steps.length ? steps : [{ title: "Step 1", min: 0 }];
+      const maxMin = Math.max(10, ...data.map(d => d.min));
+      const yFor = v => padT + plotH - (Math.max(0, v) / maxMin) * plotH;
+      const stepX = data.length > 1 ? plotW / (data.length - 1) : 0;
+      const pts = data.map((d, i) => ({
+        ...d,
+        x: data.length === 1 ? padL + plotW / 2 : padL + i * stepX,
+        y: yFor(d.min)
+      }));
+      const poly = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+      return `
+        <svg class="habit-line-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Goal step time X Y line graph">
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#3f3f46" stroke-width="1.2" />
+          <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="#3f3f46" stroke-width="1.2" />
+          <text x="${padL - 6}" y="${padT + 4}" fill="#a3a3a3" font-size="9" font-family="ui-monospace, monospace" text-anchor="end">${maxMin}m</text>
+          <text x="${padL - 6}" y="${padT + plotH + 3}" fill="#a3a3a3" font-size="9" font-family="ui-monospace, monospace" text-anchor="end">0m</text>
+          ${pts.length > 1 ? `<polyline fill="none" stroke="#7dd3fc" stroke-width="2.4" points="${poly}" />` : ""}
+          ${pts.map((p, idx) => `
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#ffffff" stroke="#000" stroke-width="1.5" />
+            <text x="${p.x.toFixed(1)}" y="${Math.max(11, p.y - 8).toFixed(1)}" fill="#86efac" font-size="10" font-weight="700" font-family="ui-monospace, monospace" text-anchor="middle">${p.min}m</text>
+            <text x="${p.x.toFixed(1)}" y="${h - 7}" fill="#a3a3a3" font-size="9" font-family="ui-monospace, monospace" text-anchor="middle">S${idx + 1}</text>
+          `).join("")}
+        </svg>
+      `;
+    }
+
+    function onigiriTimerHtml(id, elapsedSec, running, activeTickIdx = 6) {
+      const ticks = Array.from({ length: 28 }, (_, i) => `<span class="onigiri-tick ${running && i === activeTickIdx ? "active" : ""}"></span>`).join("");
+      return `
+        <div class="onigiri-timer" data-timer-id="${escapeHtml(id)}">
+          <div class="onigiri-ticks">${ticks}</div>
+          <div class="onigiri-row">
+            <span class="onigiri-clock" data-clock-id="${escapeHtml(id)}">${escapeHtml(formatClockMMSS(elapsedSec))}</span>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+              <button type="button" class="t-cancel">cancel</button>
+              <button type="button" class="t-restart">restart</button>
+              <button type="button" class="t-toggle ${running ? "primary" : ""}">${running ? "pause" : "start"}</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGoalsView(container) {
+      const panel = document.createElement("div"); panel.className = "panel";
+      const allSteps = [];
+      state.goals.forEach(g => (g.subGoals || []).forEach(sg => {
+        const sec = getElapsedSec(sg);
+        allSteps.push({ title: `${g.name}: ${sg.title}`, sec, min: Math.round(sec / 60) });
+      }));
+      const totalStepSec = Math.max(1, allSteps.reduce((a, b) => a + b.sec, 0));
+
+      panel.innerHTML = `
+        <form class="inline-form" id="goalForm"><input id="goalName" placeholder="Goal name..." style="flex:1;min-width:160px;" required /><select id="goalHorizon"><option value="short-term">Short-Term Goal</option><option value="long-term">Long-Term Goal</option></select><input id="goalTarget" type="number" min="1" value="10" style="width:76px;" /><button class="primary" type="submit">+ Add Goal</button></form>
+        <div class="bar-chart">
+          <strong>Goal Step Time Bars (Numerical %)</strong>
+          ${allSteps.length ? allSteps.map(st => {
+            const pct = Math.round((st.sec / totalStepSec) * 100);
+            return `<div class="bar-row"><span>${escapeHtml(st.title)}</span><div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div><span class="bar-num">${formatDuration(st.sec)} (${pct}%)</span></div>`;
+          }).join("") : `<span class="slip-date-left">Add a step below and run its timer.</span>`}
+        </div>
+        <div class="habit-chart-box">
+          <div class="section-title" style="margin-bottom:0;"><span>Goal Step Time Line Graph (X = Steps · Y = Minutes)</span></div>
+          ${buildGoalLineGraphSvg(allSteps)}
+        </div>
+      `;
+
+      const grid = document.createElement("div"); grid.className = "tracker-grid";
+      state.goals.forEach(g => {
+        const target = Math.max(1, Number(g.target) || 1), pct = Math.min(100, Math.round(((Number(g.count) || 0) / target) * 100));
+        const subs = g.subGoals || [];
+        const goalSec = subs.reduce((a, s) => a + getElapsedSec(s), 0);
+        const card = document.createElement("div"); card.className = "tracker-card";
+        if (editingGoalId === g.id) {
+          card.innerHTML = `<div class="edit-box"><input class="eg-name" value="${escapeHtml(g.name)}" /><div class="inline-form"><select class="eg-horizon"><option value="short-term" ${g.horizon === "short-term" ? "selected" : ""}>short-term</option><option value="long-term" ${g.horizon === "long-term" ? "selected" : ""}>long-term</option></select><input class="eg-target" type="number" min="1" value="${target}" style="width:80px;" /><button type="button" class="primary save-g">Save</button><button type="button" class="cancel-g">Cancel</button></div></div>`;
+          card.querySelector(".save-g").onclick = () => { g.name = card.querySelector(".eg-name").value.trim() || g.name; g.horizon = card.querySelector(".eg-horizon").value; g.target = Math.max(1, Number(card.querySelector(".eg-target").value) || target); editingGoalId = null; saveState(); renderActiveView(); };
+          card.querySelector(".cancel-g").onclick = () => { editingGoalId = null; renderActiveView(); };
+        } else {
+          card.innerHTML = `
+            <div class="slip-top"><strong>${escapeHtml(g.name)}</strong><span class="role-badge child">${escapeHtml(g.horizon)} · ${escapeHtml(formatDuration(goalSec))}</span></div>
+            <div>Times Done: <strong>${g.count}</strong> / ${target} (${pct}%)</div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+            <div style="display:flex;gap:6px;"><button type="button" class="g-inc">+1 Time</button><button type="button" class="edit-g">Edit</button><button type="button" class="danger del-g">Delete</button></div>
+            <div class="subgoal-list">
+              ${subs.map(s => `
+                <div class="subgoal-row" data-sgid="${escapeHtml(s.id)}">
+                  <div class="subgoal-top">
+                    <span><strong>${escapeHtml(s.title)}</strong> (${s.count}/${s.target}) · ${escapeHtml(formatDuration(getElapsedSec(s)))}</span>
+                    <div style="display:flex;gap:4px;"><button type="button" class="sg-inc">+1</button><button type="button" class="danger sg-del">×</button></div>
+                  </div>
+                  ${onigiriTimerHtml(`sg_${s.id}`, getElapsedSec(s), !!s.timerRunning)}
+                </div>
+              `).join("")}
+              <div class="inline-form"><input class="sg-title" placeholder="Goal step..." style="flex:1;min-width:120px;" /><input class="sg-target" type="number" min="1" value="5" style="width:62px;" /><button type="button" class="sg-add">+ Step</button></div>
+            </div>
+          `;
+          card.querySelector(".g-inc").onclick = () => { g.count = (g.count || 0) + 1; if (g.count >= target) { g.hit = true; vibrateCompletion(); } saveState(); renderActiveView(); };
+          card.querySelector(".edit-g").onclick = () => { editingGoalId = g.id; renderActiveView(); };
+          card.querySelector(".del-g").onclick = () => { state.goals = state.goals.filter(x => x.id !== g.id); saveState(); renderActiveView(); };
+          card.querySelector(".sg-add").onclick = () => { const ti = card.querySelector(".sg-title"), tg = card.querySelector(".sg-target"); if (ti.value.trim()) { g.subGoals = [...subs, { id: `sg_${Date.now()}`, title: ti.value.trim(), count: 0, target: Math.max(1, Number(tg.value) || 5), elapsedSec: 0, timerRunning: false, timerStartedAt: null, timeLogs: [] }]; saveState(); renderActiveView(); } };
+          card.querySelectorAll(".subgoal-row").forEach(row => {
+            const sg = subs.find(x => x.id === row.dataset.sgid);
+            if (!sg) return;
+            row.querySelector(".sg-inc").onclick = () => { sg.count = (sg.count || 0) + 1; g.count = (g.count || 0) + 1; saveState(); renderActiveView(); };
+            row.querySelector(".sg-del").onclick = () => { g.subGoals = subs.filter(x => x.id !== sg.id); saveState(); renderActiveView(); };
+            row.querySelector(".t-toggle").onclick = () => {
+              if (sg.timerRunning) {
+                const delta = Math.max(0, Math.floor((Date.now() - (sg.timerStartedAt || Date.now())) / 1000));
+                sg.timerRunning = false; sg.timerStartedAt = null;
+                addTimeLog(sg, delta);
+              } else {
+                sg.timerRunning = true; sg.timerStartedAt = Date.now();
+              }
+              saveState(); renderActiveView();
+            };
+            row.querySelector(".t-restart").onclick = () => {
+              if (sg.timerRunning) {
+                const delta = Math.max(0, Math.floor((Date.now() - (sg.timerStartedAt || Date.now())) / 1000));
+                addTimeLog(sg, delta);
+              }
+              sg.timerRunning = true; sg.timerStartedAt = Date.now();
+              saveState(); renderActiveView();
+            };
+            row.querySelector(".t-cancel").onclick = () => {
+              if (sg.timerRunning) {
+                const delta = Math.max(0, Math.floor((Date.now() - (sg.timerStartedAt || Date.now())) / 1000));
+                addTimeLog(sg, delta);
+              }
+              sg.timerRunning = false; sg.timerStartedAt = null;
+              saveState(); renderActiveView();
+            };
+          });
+        }
+        grid.appendChild(card);
+      });
+      panel.appendChild(grid);
+      panel.querySelector("#goalForm").onsubmit = e => { e.preventDefault(); state.goals.push({ id: `g_${Date.now()}`, name: document.getElementById("goalName").value.trim(), horizon: document.getElementById("goalHorizon").value, count: 0, target: Math.max(1, Number(document.getElementById("goalTarget").value) || 10), hit: false, subGoals: [] }); saveState(); renderActiveView(); };
+      container.appendChild(panel);
+    }
+
+    function buildMonthMatrix(offset) {
+      const now = new Date(), target = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+      const y = target.getFullYear(), m = target.getMonth(), firstDow = target.getDay(), daysInMonth = new Date(y, m + 1, 0).getDate();
+      const cells = [];
+      for (let i = 0; i < firstDow; i++) cells.push({ empty: true });
+      for (let d = 1; d <= daysInMonth; d++) cells.push({ empty: false, day: d, dow: new Date(y, m, d).getDay(), key: `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}` });
+      return { label: target.toLocaleDateString([], { year: "numeric", month: "short" }), cells };
+    }
+    function renderDayPickerHtml(selectedDays) {
+      const set = new Set(selectedDays || []);
+      return `<div class="day-picker"><button type="button" class="day-chip ${set.size === 7 ? "selected" : ""}" data-day="all">All</button>${DOW_SHORT.map((lbl, idx) => `<button type="button" class="day-chip ${set.has(idx) ? "selected" : ""}" data-day="${idx}">${lbl}</button>`).join("")}</div>`;
+    }
+
+    function buildHabitLineGraphSvg(allStats) {
+      const w = 520, h = 165, padL = 36, padR = 24, padT = 22, padB = 28;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const series = allStats.length
+        ? allStats.map(({ h: hb, s }) => ({
+            label: hb.name.length > 10 ? `${hb.name.slice(0, 9)}…` : hb.name,
+            val: s.totalCount,
+            grooved: s.isGrooved
+          }))
+        : HABIT_MILESTONES.map(m => ({ label: `${m}d`, val: 0, grooved: false }));
+
+      const maxVal = Math.max(GROOVE_DAYS, ...series.map(pt => pt.val));
+      const yFor = v => padT + plotH - (Math.max(0, v) / maxVal) * plotH;
+      const grooveY = yFor(GROOVE_DAYS);
+      const stepX = series.length > 1 ? plotW / (series.length - 1) : 0;
+      const points = series.map((pt, i) => ({ ...pt, x: series.length === 1 ? padL + plotW / 2 : padL + i * stepX, y: yFor(pt.val) }));
+      const polyline = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+
+      return `
+        <svg class="habit-line-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Habit days line graph">
+          <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#3f3f46" stroke-width="1.2" />
+          <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="#3f3f46" stroke-width="1.2" />
+          ${HABIT_MILESTONES.map(t => {
+            const ty = yFor(t).toFixed(1);
+            const isGrooveLine = t === GROOVE_DAYS;
+            return `<line x1="${padL}" y1="${ty}" x2="${w - padR}" y2="${ty}" stroke="${isGrooveLine ? "#22c55e" : "#222"}" stroke-width="${isGrooveLine ? "1.3" : "1"}" ${isGrooveLine ? 'stroke-dasharray="4 3"' : ""} /><text x="${padL - 5}" y="${Number(ty) + 3}" fill="${isGrooveLine ? "#86efac" : "#737373"}" font-size="8.5" font-family="ui-monospace, monospace" text-anchor="end">${t}</text>`;
+          }).join("")}
+          <text x="${w - padR}" y="${grooveY - 4}" fill="#86efac" font-size="9" font-family="ui-monospace, monospace" text-anchor="end">120d GROOVED</text>
+          ${points.length > 1 ? `<polyline fill="none" stroke="#86efac" stroke-width="2.4" points="${polyline}" />` : ""}
+          ${points.map(p => `
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="${p.grooved ? "#22c55e" : "#ffffff"}" stroke="#000000" stroke-width="1.5" />
+            <text x="${p.x.toFixed(1)}" y="${Math.max(11, p.y - 8).toFixed(1)}" fill="${p.grooved ? "#86efac" : "#ffffff"}" font-size="10" font-weight="800" font-family="ui-monospace, monospace" text-anchor="middle">${p.val}${p.grooved ? "★" : ""}</text>
+            <text x="${p.x.toFixed(1)}" y="${h - 7}" fill="#a3a3a3" font-size="9" font-family="ui-monospace, monospace" text-anchor="middle">${escapeHtml(p.label)}</text>
+          `).join("")}
+        </svg>
+      `;
+    }
+
+    function renderHabitsView(container) {
+      const panel = document.createElement("div"); panel.className = "panel";
+      const allStats = state.habits.map(h => ({ h, s: computeHabitStats(h) }));
+      const groovedHabitsCount = allStats.filter(x => x.s.isGrooved).length;
+      const totalTodaySec = Math.max(1, allStats.reduce((a, x) => a + x.s.todayTimeSec, 0));
+      const totalAllSec = Math.max(1, allStats.reduce((a, x) => a + x.s.totalTimeSec, 0));
+
+      const subTabs = document.createElement("div"); subTabs.className = "subtab-row";
+      subTabs.innerHTML = `
+        <button type="button" class="${habitSubTab === "overview" ? "primary" : ""}" data-htab="overview">Overview &amp; Ladder</button>
+        <button type="button" class="${habitSubTab === "step-stats" ? "primary" : ""}" data-htab="step-stats">Stats / Step Time</button>
+      `;
+      subTabs.querySelectorAll("[data-htab]").forEach(b => b.onclick = () => { habitSubTab = b.dataset.htab; renderActiveView(); });
+      panel.appendChild(subTabs);
+
+      const statsStrip = document.createElement("div"); statsStrip.className = "stats-strip";
+      statsStrip.innerHTML = `
+        <div class="stat-card"><span class="stat-label">Total Logged Days</span><span class="stat-val">${allStats.reduce((a,x)=>a+x.s.totalCount,0)}</span><span class="stat-sub">${allStats.reduce((a,x)=>a+x.s.last30Logs,0)} in last 30d</span></div>
+        <div class="stat-card"><span class="stat-label">Habits Grooved (120d+)</span><span class="stat-val">${groovedHabitsCount} / ${allStats.length}</span><span class="stat-sub">+${allStats.reduce((a,x)=>a+x.s.groovedExtraDays,0)} days after 120d</span></div>
+        <div class="stat-card"><span class="stat-label">Today Habit Time</span><span class="stat-val">${formatDuration(allStats.reduce((a,x)=>a+x.s.todayTimeSec,0))}</span><span class="stat-sub">Whole time: ${formatDuration(allStats.reduce((a,x)=>a+x.s.totalTimeSec,0))}</span></div>
+        <div class="stat-card"><span class="stat-label">30d Schedule Hit</span><span class="stat-val">${allStats.length ? Math.round(allStats.reduce((a,x)=>a+x.s.adherencePct,0)/allStats.length) : 0}%</span><span class="stat-sub">Best streak: ${allStats.reduce((m,x)=>Math.max(m,x.s.bestStreak),0)}d</span></div>
+      `;
+      panel.appendChild(statsStrip);
+
+      const graphBox = document.createElement("div"); graphBox.className = "habit-chart-box";
+      graphBox.innerHTML = `<div class="section-title" style="margin-bottom:0;"><span>X/Y Line Graph (10 · 15 · 20 · 25 · 30 · 40 · 60 · 90 · 120d Grooved)</span><span style="color:var(--tag-green);font-family:ui-monospace,monospace;">★ = 120d+</span></div>${buildHabitLineGraphSvg(allStats)}`;
+      panel.appendChild(graphBox);
+
+      if (habitSubTab === "step-stats") {
+        const barBox = document.createElement("div"); barBox.className = "bar-chart";
+        barBox.innerHTML = `
+          <strong>Step / Time Bar Stats (Numerical % of Day &amp; Whole Time)</strong>
+          ${allStats.map(({ h, s }) => {
+            const dayPct = Math.round((s.todayTimeSec / totalTodaySec) * 100);
+            const allPct = Math.round((s.totalTimeSec / totalAllSec) * 100);
+            return `<div class="bar-row"><span>${escapeHtml(h.name)}</span><div class="bar-track"><div class="bar-fill" style="width:${dayPct}%;"></div></div><span class="bar-num">Day ${dayPct}% (${formatDuration(s.todayTimeSec)}) · All ${allPct}% (${formatDuration(s.totalTimeSec)})</span></div>`;
+          }).join("")}
+        `;
+        panel.appendChild(barBox);
+
+        const grid = document.createElement("div"); grid.className = "tracker-grid";
+        state.habits.forEach(h => {
+          const s = computeHabitStats(h);
+          const dayPct = Math.round((s.todayTimeSec / totalTodaySec) * 100);
+          const card = document.createElement("div"); card.className = "tracker-card";
+          card.innerHTML = `
+            <div class="slip-top"><strong>${escapeHtml(h.name)}</strong><span class="role-badge ${s.isGrooved ? "grooved" : "child"}">Day ${dayPct}%</span></div>
+            <div class="slip-date-left" style="font-family:ui-monospace,monospace;">Today: ${formatDuration(s.todayTimeSec)} · Whole: ${formatDuration(s.totalTimeSec)}</div>
+            ${onigiriTimerHtml(`hab_${h.id}`, s.totalTimeSec, !!h.timerRunning)}
+            <div class="inline-form">
+              <input type="number" min="1" value="15" class="add-min-inp" style="width:76px;" />
+              <button type="button" class="add-min-btn">+ Log Min</button>
+            </div>
+          `;
+          card.querySelector(".t-toggle").onclick = () => {
+            if (h.timerRunning) {
+              const delta = Math.max(0, Math.floor((Date.now() - (h.timerStartedAt || Date.now())) / 1000));
+              h.timerRunning = false; h.timerStartedAt = null; addTimeLog(h, delta);
+            } else { h.timerRunning = true; h.timerStartedAt = Date.now(); }
+            saveState(); renderActiveView();
+          };
+          card.querySelector(".t-restart").onclick = () => {
+            if (h.timerRunning) addTimeLog(h, Math.max(0, Math.floor((Date.now() - (h.timerStartedAt || Date.now())) / 1000)));
+            h.timerRunning = true; h.timerStartedAt = Date.now(); saveState(); renderActiveView();
+          };
+          card.querySelector(".t-cancel").onclick = () => {
+            if (h.timerRunning) addTimeLog(h, Math.max(0, Math.floor((Date.now() - (h.timerStartedAt || Date.now())) / 1000)));
+            h.timerRunning = false; h.timerStartedAt = null; saveState(); renderActiveView();
+          };
+          card.querySelector(".add-min-btn").onclick = () => {
+            const mins = Math.max(1, Number(card.querySelector(".add-min-inp").value) || 0);
+            addTimeLog(h, mins * 60); saveState(); renderActiveView();
+          };
+          grid.appendChild(card);
+        });
+        panel.appendChild(grid);
+        container.appendChild(panel);
+        return;
+      }
+
+      const cal = buildMonthMatrix(habitMonthOffset);
+      const nav = document.createElement("div"); nav.className = "month-nav";
+      nav.innerHTML = `<button type="button" id="prevM">‹ Prev</button><div style="display:flex;gap:6px;align-items:center;"><strong>${escapeHtml(cal.label)}</strong><button type="button" id="todayM">Today</button></div><button type="button" id="nextM">Next ›</button>`;
+      nav.querySelector("#prevM").onclick = () => { habitMonthOffset -= 1; renderActiveView(); };
+      nav.querySelector("#todayM").onclick = () => { habitMonthOffset = 0; renderActiveView(); };
+      nav.querySelector("#nextM").onclick = () => { habitMonthOffset += 1; renderActiveView(); };
+      panel.appendChild(nav);
+
+      const addBox = document.createElement("div"); addBox.className = "tracker-card";
+      addBox.innerHTML = `<form class="inline-form" id="habitForm"><input id="habitName" placeholder="Habit title..." style="flex:1;min-width:160px;" required /><span class="slip-date-left" style="font-family:ui-monospace,monospace;">10·15·20·25·30·40·60·90·120d Grooved</span><button class="primary" type="submit">+ Add Habit</button></form><div class="slip-date-left">Schedule days:</div><div id="newHabitDaysBox">${renderDayPickerHtml(newHabitDays)}</div>`;
+      addBox.querySelectorAll("#newHabitDaysBox .day-chip").forEach(b => b.onclick = () => { const v = b.dataset.day; newHabitDays = v === "all" ? (newHabitDays.length === 7 ? [] : [0,1,2,3,4,5,6]) : (newHabitDays.includes(+v) ? newHabitDays.filter(x => x !== +v) : [...newHabitDays, +v].sort()); renderActiveView(); });
+      addBox.querySelector("#habitForm").onsubmit = e => { e.preventDefault(); state.habits.push({ id: `h_${Date.now()}`, name: document.getElementById("habitName").value.trim(), totalDone: 0, targetMilestone: GROOVE_DAYS, hit: false, scheduleDays: [...newHabitDays], logs: [], elapsedSec: 0, timerRunning: false, timerStartedAt: null, timeLogs: [] }); saveState(); renderActiveView(); };
+      panel.appendChild(addBox);
+
+      const grid = document.createElement("div"); grid.className = "tracker-grid";
+      state.habits.forEach(h => {
+        const logs = h.logs || [], doneDates = new Set(logs.map(l => l.date)), schedSet = new Set(h.scheduleDays || [0,1,2,3,4,5,6]);
+        const stats = computeHabitStats(h);
+        const pct = Math.min(100, Math.round((stats.totalCount / GROOVE_DAYS) * 100));
+        const stageLabel = stats.isGrooved ? `HABIT GROOVED · ${stats.totalCount}d (+${stats.groovedExtraDays})` : `${stats.totalCount} / ${stats.nextMilestone}d`;
+        const card = document.createElement("div"); card.className = `tracker-card ${stats.isGrooved ? "is-grooved" : ""}`;
+        card.innerHTML = `
+          <div class="slip-top"><strong>${escapeHtml(h.name)}</strong><span class="role-badge ${stats.isGrooved ? "grooved" : "child"}">${escapeHtml(stageLabel)}</span></div>
+          <div class="milestone-ladder">
+            ${HABIT_MILESTONES.map(m => {
+              const reached = stats.totalCount >= m;
+              const isCurrent = !stats.isGrooved && m === stats.nextMilestone;
+              const cls = reached ? (m === GROOVE_DAYS ? "grooved" : "reached") : (isCurrent ? "current" : "");
+              return `<span class="mile-step ${cls}">${m}d</span>`;
+            }).join("")}
+            ${stats.isGrooved ? `<span class="mile-step grooved">+${stats.groovedExtraDays}d</span>` : ""}
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+          <div class="month-pills">
+            ${[10,15,20,25,30,40,60,90,120].map(w => `<span class="month-pill">${w}d: ${stats.windowHits[w].pct}%</span>`).join("")}
+            <span class="month-pill">Time: ${formatDuration(stats.totalTimeSec)}</span>
+          </div>
+          <div class="cal-month-grid">${DOW_SHORT.map(d=>`<div class="cal-dow">${d}</div>`).join("")}${cal.cells.map(c=>c.empty?`<button type="button" class="cal-day empty" disabled></button>`:`<button type="button" class="cal-day ${schedSet.has(c.dow)?"scheduled":""} ${doneDates.has(c.key)?"done":""}" data-date="${c.key}">${c.day}</button>`).join("")}</div>
+          <div style="display:flex;gap:6px;"><button type="button" class="h-log">+ Log Today</button>${editingHabitId === h.id ? `<button type="button" class="primary save-h">Done Edit</button>` : `<button type="button" class="edit-h">Edit</button>`}<button type="button" class="danger del-h">Delete</button></div>
+          ${editingHabitId === h.id ? `<div class="edit-box"><input class="eh-name" value="${escapeHtml(h.name)}" /><div class="habit-sched-picker">${renderDayPickerHtml([...schedSet])}</div></div>` : ""}
+        `;
+        card.querySelectorAll(".habit-sched-picker .day-chip").forEach(b => b.onclick = () => { const v = b.dataset.day; h.scheduleDays = v === "all" ? (schedSet.size === 7 ? [] : [0,1,2,3,4,5,6]) : (schedSet.has(+v) ? [...schedSet].filter(x => x !== +v) : [...schedSet, +v].sort()); saveState(); renderActiveView(); });
+        card.querySelectorAll("button.cal-day[data-date]").forEach(b => b.onclick = () => {
+          const dk = b.dataset.date;
+          if (doneDates.has(dk)) { h.logs = logs.filter(l => l.date !== dk); h.totalDone = Math.max(0, (h.totalDone || 0) - 1); }
+          else { h.logs = [...logs, { date: dk }]; h.totalDone = (h.totalDone || 0) + 1; if (h.totalDone >= GROOVE_DAYS) h.hit = true; vibrateCompletion([70]); }
+          saveState(); renderActiveView();
+        });
+        card.querySelector(".h-log").onclick = () => { h.logs = [...logs, { date: todayKey() }]; h.totalDone = (h.totalDone || 0) + 1; if (h.totalDone >= GROOVE_DAYS) h.hit = true; vibrateCompletion(); saveState(); renderActiveView(); };
+        card.querySelector(".edit-h")?.addEventListener("click", () => { editingHabitId = h.id; renderActiveView(); });
+        card.querySelector(".save-h")?.addEventListener("click", () => { h.name = card.querySelector(".eh-name").value.trim() || h.name; editingHabitId = null; saveState(); renderActiveView(); });
+        card.querySelector(".del-h").onclick = () => { state.habits = state.habits.filter(x => x.id !== h.id); saveState(); renderActiveView(); };
+        grid.appendChild(card);
+      });
+      panel.appendChild(grid);
+      container.appendChild(panel);
+    }
+
+    function renderActiveView(highlightId = null) {
+      const container = document.getElementById("viewContainer"); container.innerHTML = "";
+      if (activeView === "journal") return renderJournalView(container);
+      if (activeView === "todo") return renderTodoView(container);
+      if (activeView === "goals") return renderGoalsView(container);
+      if (activeView === "habits") return renderHabitsView(container);
+      renderCardsView(container, getFilteredCards(), highlightId);
+    }
+
+    function renderHistoryBar() {
+      const bar = document.getElementById("modalHistoryBar");
+      const crumbs = visitHistory.filter(id => id !== activeCardId);
+      if (!crumbs.length) { bar.innerHTML = ""; return; }
+      bar.innerHTML = `<span>History:</span>` + crumbs.map(id => `<button type="button" class="card-ref-chip" data-hist="${escapeHtml(id)}">#${escapeHtml(id)}</button>`).join("");
+      bar.querySelectorAll("[data-hist]").forEach(b => b.onclick = () => openModal(b.dataset.hist, returnCardId));
+    }
+    function renderNeighborMap(card) {
+      const box = document.getElementById("neighborMapList"); box.innerHTML = "";
+      const nodes = [];
+      const parent = getParentContextCard(card);
+      if (parent) nodes.push({ label: `Parent #${parent.id}`, id: parent.id });
+      state.cards.filter(c => c.parentId === card.id).forEach(k => nodes.push({ label: `Child #${k.id}`, id: k.id }));
+      [...new Set([...draftLinks, ...extractWikiRefs(card.quote)])].forEach(id => nodes.push({ label: `→ #${id}`, id }));
+      getBacklinks(card.id).forEach(id => nodes.push({ label: `← #${id}`, id }));
+      if (!nodes.length) { box.innerHTML = `<span class="slip-date-left">No connected neighbors yet</span>`; return; }
+      nodes.forEach(n => { const b = document.createElement("button"); b.type = "button"; b.className = "wiki-pill"; b.textContent = n.label; b.onclick = () => openModal(n.id, returnCardId); box.appendChild(b); });
+    }
+    function renderBacklinksBox(cardId) {
+      const backBox = document.getElementById("backlinksList"); backBox.innerHTML = "";
+      const editBtn = document.getElementById("toggleBacklinkEditBtn");
+      const backs = getBacklinks(cardId);
+      editBtn.textContent = backlinkEditMode ? "Done" : "Edit";
+      editBtn.classList.toggle("primary", backlinkEditMode);
+      if (!backs.length) { backlinkEditMode = false; editBtn.textContent = "Edit"; editBtn.classList.remove("primary"); backBox.innerHTML = `<span class="slip-date-left">No incoming references yet</span>`; return; }
+      backs.forEach(bid => {
+        if (backlinkEditMode) {
+          const chip = document.createElement("span"); chip.className = "link-chip";
+          chip.innerHTML = `<button type="button" class="open-src">← #${escapeHtml(bid)}</button><button type="button" class="danger rm-backlink">×</button>`;
+          chip.querySelector(".open-src").onclick = () => openModal(bid, returnCardId);
+          chip.querySelector(".rm-backlink").onclick = () => { removeBacklinkFromSource(bid, cardId); renderBacklinksBox(cardId); const cur = state.cards.find(c => c.id === cardId); if (cur) renderNeighborMap(cur); };
+          backBox.appendChild(chip);
+        } else { const b = document.createElement("button"); b.type = "button"; b.textContent = `← #${bid}`; b.onclick = () => openModal(bid, returnCardId); backBox.appendChild(b); }
+      });
+    }
+    function renderModalLinkChips() {
+      const linksBox = document.getElementById("editLinksList"); linksBox.innerHTML = "";
+      const existingIds = new Set(state.cards.map(c => c.id));
+      if (!draftLinks.length) { linksBox.innerHTML = `<span class="slip-date-left">No outgoing reference links</span>`; return; }
+      draftLinks.forEach(tid => {
+        const missing = !existingIds.has(tid);
+        const chip = document.createElement("span"); chip.className = "link-chip";
+        chip.innerHTML = `<button type="button" class="jump-link" style="${missing ? "color:#fca5a5;" : ""}">→ #${escapeHtml(tid)}</button>${missing ? `<button type="button" class="create-missing-link">+ Create</button>` : ""}<button type="button" class="danger rm-link">×</button>`;
+        chip.querySelector(".jump-link").onclick = () => openModal(tid, returnCardId);
+        chip.querySelector(".create-missing-link")?.addEventListener("click", () => { state.cards.push({ id: tid, title: "", folderId: document.getElementById("editFolder").value || "001", parentId: activeCardId || null, source: "", createdAt: formatNow(), quote: "", tags: [], links: [] }); saveState(); openModal(tid, returnCardId || activeCardId); });
+        chip.querySelector(".rm-link").onclick = () => { draftLinks = draftLinks.filter(x => x !== tid); renderModalLinkChips(); };
+        linksBox.appendChild(chip);
+      });
+    }
+    function openModal(cardId, originId = null) {
+      const card = state.cards.find(c => c.id === cardId); if (!card) return;
+      if (!document.getElementById("modalBackdrop").classList.contains("open")) { savedScrollY = window.scrollY; returnCardId = originId || card.id; }
+      activeCardId = card.id; lastFocusedCardId = card.id; backlinkEditMode = false;
+      visitHistory = [...visitHistory.filter(id => id !== card.id), card.id].slice(-6);
+      renderHistoryBar();
+      const folderSelect = document.getElementById("editFolder"); folderSelect.innerHTML = "";
+      state.folders.forEach(f => folderSelect.add(new Option(`${f.id} — ${f.name}`, f.id, false, f.id === card.folderId)));
+      const idBadge = document.getElementById("modalIdBadge"); idBadge.textContent = `#${card.id}`;
+      idBadge.onclick = () => { closeModalAndReturn(card.id); focusCardInList(card.id); };
+      const rb = document.getElementById("modalRoleBadge"); rb.textContent = card.parentId ? "Child" : "Parent"; rb.className = `role-badge ${card.parentId ? "child" : "parent"}`;
+      document.getElementById("modalBreadcrumbBadge").textContent = getBreadcrumb(card);
+      document.getElementById("editTimestamp").value = card.createdAt || formatNow();
+      document.getElementById("editId").value = card.id;
+      document.getElementById("editTitle").value = card.title || "";
+      document.getElementById("editSource").value = card.source || "";
+      document.getElementById("modalParentQuoteBox").innerHTML = renderParentQuoteHtml(card);
+      document.getElementById("editQuote").value = card.quote || "";
+      document.getElementById("editTagsPreview").textContent = getCardTags(card).map(t => `#${t}`).join(" ");
+      draftLinks = [...new Set([...(card.links || []), ...extractWikiRefs(card.quote)])];
+      renderNeighborMap(card); renderModalLinkChips(); renderBacklinksBox(card.id);
+      const select = document.getElementById("connectSelect"); select.innerHTML = "";
+      const others = state.cards.filter(c => c.id !== card.id);
+      others.forEach(other => select.add(new Option(`${other.id} — ${(getCardTitle(other) || other.quote || "Untitled").slice(0, 30)}`, other.id)));
+      const unlinked = others.find(o => !draftLinks.includes(o.id));
+      if (unlinked) select.value = unlinked.id;
+      document.getElementById("modalBackdrop").classList.add("open");
+    }
+    function closeModalAndReturn(focusId = null) {
+      document.getElementById("modalBackdrop").classList.remove("open");
+      const target = focusId || returnCardId; activeCardId = null; returnCardId = null; backlinkEditMode = false;
+      renderAll(target); window.scrollTo({ top: savedScrollY, behavior: "instant" });
+    }
+    function renderAll(highlightId = null) {
+      document.getElementById("fileStamp").textContent = `Stamped: ${state.lastSavedAt || formatNow()}`;
+      const parts = [];
+      if (activeFolderId) parts.push(`Folder ${activeFolderId} (${state.cards.filter(c => c.folderId === activeFolderId).length})`);
+      if (cardLayoutMode !== "all") parts.push(cardLayoutMode === "parents" ? "Parents only" : "Outline");
+      if (collapsedParentIds.size) parts.push(`${collapsedParentIds.size} folded`);
+      if (activeTag) parts.push(`#${activeTag}`);
+      if (orphansOnly) parts.push("Orphans");
+      document.getElementById("activeFilterLabel").textContent = parts.length ? parts.join(" · ") : "All folders";
+      document.getElementById("orphanFilterBtn").classList.toggle("primary", orphansOnly);
+      renderDrawerSearchBrowser(); renderTags(); renderFolders(); renderTree(); renderActiveView(highlightId);
+    }
+
+    setInterval(() => {
+      if (activeView === "todo") {
+        state.todos.forEach(t => { if (t.timerRunning) { const r = document.querySelector(`[data-stopwatch-readout="${CSS.escape(t.id)}"]`); if (r) r.textContent = `⏱ ${formatDuration(getElapsedSec(t))}`; } });
+      }
+      if (activeView === "goals") {
+        state.goals.forEach(g => (g.subGoals || []).forEach(sg => {
+          if (sg.timerRunning) {
+            const el = document.querySelector(`[data-clock-id="${CSS.escape(`sg_${sg.id}`)}"]`);
+            if (el) el.textContent = formatClockMMSS(getElapsedSec(sg));
+          }
+        }));
+      }
+      if (activeView === "habits") {
+        state.habits.forEach(h => {
+          if (h.timerRunning) {
+            const el = document.querySelector(`[data-clock-id="${CSS.escape(`hab_${h.id}`)}"]`);
+            if (el) el.textContent = formatClockMMSS(getElapsedSec(h));
+          }
+        });
+      }
+    }, 1000);
+
+    document.getElementById("editQuote").addEventListener("input", e => { document.getElementById("editTagsPreview").textContent = extractInlineTags(e.target.value).map(t => `#${t}`).join(" "); });
+    document.getElementById("drawerSearchInput").addEventListener("input", renderDrawerSearchBrowser);
+    document.getElementById("drawerClearSearchBtn").onclick = () => { document.getElementById("drawerSearchInput").value = ""; renderDrawerSearchBrowser(); };
+    document.querySelectorAll(".scope-pill").forEach(p => p.onclick = () => { drawerSearchScope = p.dataset.scope; document.querySelectorAll(".scope-pill").forEach(x => x.classList.toggle("active", x === p)); renderDrawerSearchBrowser(); });
+    document.querySelectorAll("[data-card-mode]").forEach(btn => btn.onclick = () => { cardLayoutMode = btn.dataset.cardMode; document.querySelectorAll("[data-card-mode]").forEach(b => b.classList.toggle("active", b === btn)); switchToView("cards"); renderAll(); });
+    document.getElementById("toggleDrawerBtn").onclick = () => { const sb = document.getElementById("sidebar"); if (window.innerWidth <= 820) { sb.classList.toggle("drawer-open"); document.getElementById("drawerBackdrop").classList.toggle("open", sb.classList.contains("drawer-open")); } else sb.classList.toggle("collapsed"); renderDrawerSearchBrowser(); };
+    document.getElementById("closeDrawerBtn").onclick = closeDrawer;
+    document.getElementById("drawerBackdrop").onclick = closeDrawer;
+    document.addEventListener("click", () => document.querySelectorAll(".folder-menu.open").forEach(m => m.classList.remove("open")));
+    document.querySelectorAll("[data-collapse]").forEach(btn => btn.onclick = () => { const el = document.getElementById(btn.dataset.collapse); if (el) el.classList.toggle("hidden"); });
+    document.querySelectorAll(".view-btn").forEach(btn => btn.onclick = () => switchToView(btn.dataset.view));
+    document.getElementById("newFolderBtn").onclick = () => { const code = nextFolderCode(), name = prompt(`Name for folder ${code}:`, "New Folder"); if (!name) return; state.folders.push({ id: code, name: name.trim(), color: FOLDER_PALETTE[state.folders.length % FOLDER_PALETTE.length] }); activeFolderId = code; journalFolderFilter = code; saveState(); renderAll(); };
+    document.getElementById("showAllFoldersBtn").onclick = () => { activeFolderId = null; journalFolderFilter = "ALL"; renderAll(); };
+    document.getElementById("connectBtn").onclick = () => { const target = document.getElementById("connectManualId").value.trim() || document.getElementById("connectSelect").value; if (target && target !== activeCardId) { draftLinks = [...new Set([...draftLinks, target])]; document.getElementById("connectManualId").value = ""; renderModalLinkChips(); } };
+    document.getElementById("toggleBacklinkEditBtn").onclick = () => { if (!activeCardId) return; backlinkEditMode = !backlinkEditMode; renderBacklinksBox(activeCardId); };
+    document.getElementById("saveCardBtn").onclick = () => {
+      const card = state.cards.find(c => c.id === activeCardId); if (!card) return;
+      const oldId = card.id, nextId = document.getElementById("editId").value.trim() || card.id;
+      card.createdAt = document.getElementById("editTimestamp").value.trim() || formatNow();
+      card.folderId = document.getElementById("editFolder").value; card.id = nextId;
+      card.title = document.getElementById("editTitle").value.trim(); card.source = document.getElementById("editSource").value.trim();
+      card.quote = document.getElementById("editQuote").value; card.tags = extractInlineTags(card.quote);
+      card.links = [...new Set([...draftLinks, ...extractWikiRefs(card.quote)])]; delete card.folderLinks;
+      if (oldId !== nextId) { state.cards.forEach(c => { if (c.parentId === oldId) c.parentId = nextId; }); if (collapsedParentIds.has(oldId)) { collapsedParentIds.delete(oldId); collapsedParentIds.add(nextId); } visitHistory = visitHistory.map(id => id === oldId ? nextId : id); }
+      lastFocusedCardId = nextId; saveState(); closeModalAndReturn(returnCardId || nextId);
+    };
+    document.getElementById("addChildBtn").onclick = () => { if (activeCardId) createChildCard(activeCardId); };
+    document.getElementById("deleteCardBtn").onclick = () => { if (activeCardId) { deleteCardAndTags(activeCardId); saveState(); closeModalAndReturn(); } };
+    document.getElementById("quickAddCardBtn").onclick = () => { switchToView("cards"); createParentCard(activeFolderId || state.folders[0]?.id || "001"); };
+    document.getElementById("quickDeleteCardBtn").onclick = () => {
+      const visible = getFilteredCards();
+      const target = state.cards.find(c => c.id === activeCardId) || state.cards.find(c => c.id === lastFocusedCardId) || visible[0];
+      if (!target || !confirm(`Delete card #${target.id}?`)) return;
+      deleteCardAndTags(target.id); saveState(); renderAll();
+    };
+    document.getElementById("closeModalBtn").onclick = () => closeModalAndReturn();
+    document.getElementById("modalBackdrop").onclick = () => closeModalAndReturn();
+    document.getElementById("searchInput").oninput = () => renderActiveView();
+    document.getElementById("orphanFilterBtn").onclick = () => { orphansOnly = !orphansOnly; switchToView("cards"); renderAll(); };
+    document.getElementById("clearFiltersBtn").onclick = () => { activeFolderId = null; journalFolderFilter = "ALL"; activeTag = null; orphansOnly = false; cardLayoutMode = "all"; collapsedParentIds.clear(); document.querySelectorAll("[data-card-mode]").forEach(b => b.classList.toggle("active", b.dataset.cardMode === "all")); editingJournalId = null; editingHabitId = null; editingGoalId = null; document.getElementById("searchInput").value = ""; renderAll(); };
+
+    const mdFilePicker = document.getElementById("mdFilePicker");
+    function triggerMdImport() { mdFilePicker.click(); }
+    document.getElementById("importMdBtn").onclick = triggerMdImport;
+    document.getElementById("drawerImportMdBtn").onclick = () => { closeDrawer(); triggerMdImport(); };
+    mdFilePicker.onchange = async () => {
+      const files = [...(mdFilePicker.files || [])]; if (!files.length) return;
+      const folderId = activeFolderId || state.folders[0]?.id || "001";
+      const allImported = [];
+      for (const file of files) { const imported = parseMarkdownToCards(await file.text(), folderId, file.name); if (imported.length) { state.cards.push(...imported); allImported.push(...imported); } }
+      mdFilePicker.value = "";
+      if (!allImported.length) { alert("No card content found in the selected Markdown file(s)."); return; }
+      allImported.forEach(c => { if (c.parentId) { collapsedParentIds.delete(c.parentId); expandedIds.add(c.parentId); } });
+      lastFocusedCardId = allImported[0].id; saveState(); switchToView("cards"); renderAll(allImported[0].id);
+    };
+
+    const jsonArea = document.getElementById("jsonExportArea"), applyImportBtn = document.getElementById("applyImportBtn"), pickJsonFileBtn = document.getElementById("pickJsonFileBtn"), jsonFilePicker = document.getElementById("jsonFilePicker");
+    function openExportModal(title, text, filename, mime) { exportFilename = filename; exportMimeType = mime; document.getElementById("jsonModalTitle").textContent = title; jsonArea.readOnly = true; jsonArea.value = text; applyImportBtn.style.display = "none"; pickJsonFileBtn.style.display = "none"; document.getElementById("jsonModalBackdrop").classList.add("open"); }
+    function exportMasterCopyJson() { saveState(); const text = JSON.stringify({ schema: "slipbox-master-copy-v1", exportedAt: state.lastSavedAt, masterData: state }, null, 2); openExportModal("Master Copy Backup", text, `slipbox-master-copy-${dateStamp()}.json`, "application/json"); }
+    function openImportMasterModal() { document.getElementById("jsonModalTitle").textContent = "Import Master Copy (.json)"; jsonArea.readOnly = false; jsonArea.value = ""; applyImportBtn.style.display = "inline-block"; pickJsonFileBtn.style.display = "inline-block"; document.getElementById("jsonModalBackdrop").classList.add("open"); }
+    pickJsonFileBtn.onclick = () => jsonFilePicker.click();
+    jsonFilePicker.onchange = async () => { const f = jsonFilePicker.files?.[0]; if (!f) return; jsonArea.value = await f.text(); };
+    document.getElementById("drawerExportMasterJsonBtn").onclick = () => { closeDrawer(); exportMasterCopyJson(); };
+    document.getElementById("drawerImportMasterJsonBtn").onclick = () => { closeDrawer(); openImportMasterModal(); };
+    document.getElementById("drawerExportLogoSvgBtn").onclick = () => { closeDrawer(); openExportModal("SlipBox Logo SVG", LOGO_SVG, `slipbox-logo-${dateStamp()}.svg`, "image/svg+xml"); };
+    document.getElementById("exportMdBtn").onclick = () => { const lines = ["# SlipBox Export", `- Exported: ${formatNow()}`, ""]; state.folders.forEach(f => { lines.push(`## ${f.id} — ${f.name}`, ""); state.cards.filter(c => c.folderId === f.id).forEach(c => { const t = getCardTitle(c); lines.push(`### [${c.id}]${t ? ` ${t}` : ""}`, c.quote || ""); if (c.source) lines.push(`- Source: ${c.source}`); lines.push(""); }); }); openExportModal("Markdown Export (.md)", lines.join("\n"), `slipbox-export-${dateStamp()}.md`, "text/markdown"); };
+    applyImportBtn.onclick = () => { try { const p = JSON.parse(jsonArea.value); state = sanitizeState(p.masterData || p, defaultState.folders); saveState(); document.getElementById("jsonModalBackdrop").classList.remove("open"); renderAll(); } catch { alert("Could not parse JSON."); } };
+    document.getElementById("closeJsonModalBtn").onclick = () => document.getElementById("jsonModalBackdrop").classList.remove("open");
+    document.getElementById("jsonModalBackdrop").onclick = () => document.getElementById("jsonModalBackdrop").classList.remove("open");
+    document.getElementById("copyJsonBtn").onclick = () => navigator.clipboard?.writeText(jsonArea.value);
+    document.getElementById("downloadDataUrlBtn").onclick = () => { const a = document.createElement("a"); a.href = `data:${exportMimeType};charset=utf-8,${encodeURIComponent(jsonArea.value)}`; a.download = exportFilename; document.body.appendChild(a); a.click(); a.remove(); };
+
+    renderAll();
+  </script>
+</body>
+</html>
